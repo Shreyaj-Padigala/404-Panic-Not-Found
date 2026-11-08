@@ -43,9 +43,10 @@ Approved recovery operations (choose the safest one that fixes the root cause):
 Required specialty: compute_hardware for compute-resource workload/configuration problems; cooling for cooling and water; electrical for power; network for connectivity.
 Never use gendered pronouns for people.`;
 
-/** Priorities allowed per incident category; outside these, the type's default is used. */
+/** Priorities allowed by policy; outside these, the incident type's default is used. */
 export function clampPriority(incident: IncidentRow, p: string): string {
-  const allowed = incident.category === 'facility' ? ['P1', 'P3'] : ['P1', 'P2'];
+  const outage = ['app_failure', 'resource_offline'].includes(incident.incidentType);
+  const allowed = incident.category === 'facility' ? ['P1', 'P3'] : outage ? ['P1'] : ['P2'];
   return allowed.includes(p) ? p : INCIDENT_TYPES[incident.incidentType]?.priority ?? incident.priority;
 }
 

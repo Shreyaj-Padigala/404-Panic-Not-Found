@@ -50,7 +50,7 @@ server.registerTool(
   'container_processes',
   {
     description:
-      'Processes inside a compute resource sorted by CPU, with command lines. Job processes show their name and nominal CPU share (--share=N). %CPU is averaged over the process lifetime.',
+      'Processes inside a compute resource sorted by CPU, with command lines. Job processes show their name and nominal CPU share (--share=N). %CPU is averaged over the process lifetime. host_pid is the PID on the EC2 host (inside the container the same process has a different PID).',
     inputSchema: { container: Resource },
   },
   async ({ container }) => {
@@ -58,7 +58,7 @@ server.registerTool(
     const idx = (k: string) => top.Titles.findIndex((t: string) => t.toUpperCase().replace('%', '') === k);
     const [iPid, iCpu, iRss, iTime, iCmd] = ['PID', 'CPU', 'RSS', 'ELAPSED', 'COMMAND'].map(idx);
     const procs = top.Processes.map((p: string[]) => ({
-      pid: Number(p[iPid]),
+      host_pid: Number(p[iPid]),
       cpu_percent: Number(p[iCpu]),
       rss_mb: Math.round(Number(p[iRss]) / 1024),
       elapsed: p[iTime],
@@ -120,4 +120,7 @@ function demux(buf: Buffer): string {
   return out.length ? Buffer.concat(out).toString('utf8') : buf.toString('utf8');
 }
 
+// Exit quietly if the parent process goes away (closed pipe).
+process.stdout.on('error', () => process.exit(0));
+process.stdin.on('end', () => process.exit(0));
 await server.connect(new StdioServerTransport());

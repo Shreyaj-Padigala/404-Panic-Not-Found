@@ -84,8 +84,10 @@ export const stdb = new SpacetimeClient();
 /** Escapes a string literal for SpacetimeDB SQL. */
 export const sqlStr = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
-/** Timestamps arrive as microseconds since epoch (number) in SQL JSON. */
-export const tsToDate = (micros: number | bigint | { __timestamp_micros_since_unix_epoch__: number }) => {
-  const v = typeof micros === 'object' && micros !== null && '__timestamp_micros_since_unix_epoch__' in micros ? micros.__timestamp_micros_since_unix_epoch__ : micros;
-  return new Date(Number(v) / 1000);
-};
+/** SQL JSON encodes a Timestamp as a one-element product: [microsSinceUnixEpoch]. */
+export function tsToDate(ts: unknown): Date | null {
+  if (ts == null) return null;
+  const micros = Array.isArray(ts) ? ts[0] : typeof ts === 'object' && '__timestamp_micros_since_unix_epoch__' in (ts as object) ? (ts as any).__timestamp_micros_since_unix_epoch__ : ts;
+  const n = Number(micros);
+  return Number.isFinite(n) ? new Date(n / 1000) : null;
+}

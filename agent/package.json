@@ -10,6 +10,8 @@
     "check": "tsx src/cli.ts check",
     "telemetry": "tsx src/cli.ts telemetry",
     "investigate": "tsx src/cli.ts investigate",
+    "recover": "tsx src/cli.ts recover",
+    "action": "tsx src/cli.ts action",
     "mcp:docker": "tsx src/mcp/docker-server.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts"

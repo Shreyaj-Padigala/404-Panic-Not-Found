@@ -9,7 +9,8 @@ const report = (workload_type: string) => ({ workload_type }) as any;
 const assessment = (approved_operation: string) => ({ approved_operation }) as any;
 
 test('priority is clamped to the policy for the incident category', () => {
-  assert.equal(clampPriority(inc('compute', 'cpu_overload'), 'P1'), 'P1');
+  assert.equal(clampPriority(inc('compute', 'cpu_overload'), 'P1'), 'P2', 'CPU overload without outage is P2');
+  assert.equal(clampPriority(inc('compute', 'app_failure'), 'P2'), 'P1', 'application outage is P1');
   assert.equal(clampPriority(inc('compute', 'cpu_overload'), 'P3'), 'P2');
   assert.equal(clampPriority(inc('compute', 'cpu_overload'), 'P4'), 'P2');
   assert.equal(clampPriority(inc('facility', 'water_warning'), 'P2'), 'P3');
@@ -34,4 +35,10 @@ test('docker CPU % is relative to the CPU limit; memory excludes page cache', ()
   assert.equal(cpuPercent(stats, 1), 100);
   assert.equal(cpuPercent(stats, 2), 50);
   assert.equal(memoryPercent(stats), 20);
+});
+
+test('SQL timestamps decode from [micros]', async () => {
+  const { tsToDate } = await import('../src/stdb.ts');
+  assert.equal(tsToDate([1794131115274486])?.toISOString(), '2026-11-08T09:45:15.274Z');
+  assert.equal(tsToDate(null), null);
 });

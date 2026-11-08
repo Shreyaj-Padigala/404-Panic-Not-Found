@@ -15,7 +15,7 @@ export const InvestigationReport = z.object({
   summary: z.string().describe('One or two sentences for the dashboard'),
   root_cause: z.string().describe('Most likely root cause, citing the evidence'),
   workload_type: z.enum(['runaway_process', 'job_overload', 'memory_pressure', 'disk_exhaustion', 'application_failure', 'network', 'facility', 'unknown']),
-  offending_processes: z.array(z.object({ pid: z.number(), command: z.string(), cpu_percent: z.number() })).describe('Non-job processes responsible, if any'),
+  offending_processes: z.array(z.object({ host_pid: z.number(), command: z.string(), cpu_percent: z.number() })).describe('Non-job processes responsible, if any'),
   migratable_jobs: z.array(z.object({ resource: z.string(), job_id: z.string(), cpu_share: z.number() })).describe('job.js jobs observed (all resources), with nominal CPU share'),
   key_measurements: z.array(z.object({ name: z.string(), value: z.string(), source: z.string() })),
   confidence: z.enum(['low', 'medium', 'high']),

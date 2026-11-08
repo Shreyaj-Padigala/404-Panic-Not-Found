@@ -103,7 +103,7 @@ assert.equal((await one(`SELECT status, queue_reason FROM incident WHERE inciden
 
 // ---------------------------------------------------------------- recovery + verification
 log('resolving while CPU is still high is refused');
-await mustFail('verify_and_resolve', [inc.incident_id, 'test'], /cpu_recovered condition not met/);
+await mustFail('verify_and_resolve', [inc.incident_id, 'test', ''], /cpu_recovered condition not met/);
 
 log('AI-executed recovery recorded on behalf of worker 2');
 await mustCall('record_recovery_action', [inc.incident_id, 'agent', 'kill_process', 'compute-1', 'process=yes', true, true, 'pkill -x yes: 1 process terminated']);
@@ -113,12 +113,12 @@ assert.equal(action.ai_executed, true);
 
 log('CPU back to 20 % for 30 s -> verification refused (needs 60 s stable)');
 await feed(30, 20);
-const early = await mustFail('verify_and_resolve', [inc.incident_id, 'test'], /stable for \d+s of required 60s/);
+const early = await mustFail('verify_and_resolve', [inc.incident_id, 'test', ''], /stable for \d+s of required 60s/);
 console.log(`      ${early.trim()}`);
 
 log('stable for 60 s -> verified and resolved');
 await feed(32, 20);
-await mustCall('verify_and_resolve', [inc.incident_id, 'CPU below 50% on fresh samples']);
+await mustCall('verify_and_resolve', [inc.incident_id, 'CPU below 50% on fresh samples', '']);
 const resolved = await one(`SELECT status, verification_result, before_metrics, after_metrics FROM incident WHERE incident_id = ${inc.incident_id}`);
 assert.equal(resolved.status, 'resolved');
 console.log(`      ${resolved.verification_result}`);

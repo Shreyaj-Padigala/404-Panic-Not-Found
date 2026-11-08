@@ -6,9 +6,17 @@ import { callMcp, closeMcp, warmMcp } from './mcp/clients.ts';
 import { chatModel, modelName } from './llm.ts';
 import { config } from './config.ts';
 import { stdb } from './stdb.ts';
+import { startRecovery, type RecoveryResult } from './recovery/recover.ts';
+import { operatorAction, type Caller } from './recovery/operator.ts';
 import { usageLog } from './llm.ts';
 
 const [cmd, arg] = process.argv.slice(2);
+
+process.on('unhandledRejection', async (e) => {
+  console.error(`\nError: ${(e as Error)?.message ?? e}`);
+  await closeMcp();
+  process.exit(1);
+});
 
 if (cmd === 'setup') {
   await ensureServiceAccess();
@@ -64,9 +72,7 @@ if (cmd === 'setup') {
   await ensureServiceAccess();
   const warming = warmMcp(); // start MCP servers while the incident is loaded
   if (!arg) throw new Error('usage: npm run investigate -- <INC-0001 | incident id>');
-  const incidents = await stdb.sql<{ incidentId: number; code: string }>('SELECT incident_id, code FROM incident');
-  const target = incidents.find((i) => i.code === arg.toUpperCase() || String(i.incidentId) === arg);
-  if (!target) throw new Error(`incident ${arg} not found (have: ${incidents.map((i) => i.code).join(', ') || 'none'})`);
+  const target = await findIncident(arg);
   console.log(`MCP servers: ${JSON.stringify(await warming)}`);
   const r = await runIncidentWorkflow(target.incidentId, 'cli');
   console.log('\n================ RESULT ================');
@@ -75,9 +81,64 @@ if (cmd === 'setup') {
   console.log(`Severity: ${r.assessment.severity} | Priority: ${r.assessment.priority} | Specialty: ${r.assessment.required_specialty}`);
   console.log(`Recovery plan: ${r.assessment.approved_operation} -> ${r.assessment.operation_target}`);
   console.log(r.outcome.assigned ? `Assigned: Worker ${r.outcome.workerId}, ${r.outcome.name} — ${r.outcome.rationale}` : `Queued: ${r.outcome.reason}`);
+  if (r.recovery) {
+    console.log('\n(The phone call would end here.) Recovery continues automatically...');
+    printRecovery(await r.recovery);
+  }
   console.log(`LLM requests: ${usageLog.length} (${[...new Set(usageLog.map((u) => u.served.split('/')[1]))].join(', ')})`);
   await closeMcp();
   process.exit(0);
+} else if (cmd === 'recover') {
+  await ensureServiceAccess();
+  const target = await findIncident(arg);
+  printRecovery(await startRecovery(target.incidentId, 'cli'));
+  await closeMcp();
+  process.exit(0);
+} else if (cmd === 'action') {
+  // npm run action -- <admin|workerId> kill_process compute-1 yes
+  // npm run action -- admin stop_job compute-2 etl-batch-a
+  // npm run action -- admin move_job compute-1 compute-2 render-batch-a
+  // optional: --incident INC-0002
+  await ensureServiceAccess();
+  const argv = process.argv.slice(2);
+  const incIdx = argv.indexOf('--incident');
+  const incidentCode = incIdx >= 0 ? argv[incIdx + 1] : undefined;
+  if (incIdx >= 0) argv.splice(incIdx, 2);
+  const [, who, operation, ...rest] = argv;
+  const caller: Caller = who === 'admin' ? 'admin' : { workerId: Number(who) };
+  const op =
+    operation === 'kill_process' ? { operation, resource: rest[0], command: rest[1] }
+    : operation === 'stop_job' ? { operation, resource: rest[0], jobId: rest[1] }
+    : operation === 'move_job' ? { operation, from: rest[0], to: rest[1], jobId: rest[2] }
+    : operation === 'restart_container' ? { operation, resource: rest[0] }
+    : null;
+  if (!op) throw new Error('usage: npm run action -- <admin|workerId> kill_process|stop_job|move_job|restart_container ...');
+  const out = await operatorAction(caller, op, incidentCode);
+  console.log(`Executed: ${out.result.summary}`);
+  if (out.recovery) {
+    console.log(`${out.incidentCode}: re-planning and verifying...`);
+    printRecovery(await out.recovery);
+  }
+  await closeMcp();
+  process.exit(0);
 } else {
-  console.log('usage: npm run setup | npm run check | npm run telemetry | npm run investigate -- <INC-0001>');
+  console.log('usage: npm run setup | check | telemetry | investigate -- <INC> | recover -- <INC> | action -- <admin|workerId> <operation> ...');
+}
+
+async function findIncident(code: string | undefined) {
+  if (!code) throw new Error('missing incident, e.g. INC-0001');
+  const incidents = await stdb.sql<{ incidentId: number; code: string }>('SELECT incident_id, code FROM incident');
+  const target = incidents.find((i) => i.code === code.toUpperCase() || String(i.incidentId) === code);
+  if (!target) throw new Error(`incident ${code} not found (have: ${incidents.map((i) => i.code).join(', ') || 'none'})`);
+  return target;
+}
+
+function printRecovery(r: RecoveryResult) {
+  console.log('\n================ RECOVERY ================');
+  console.log(`${r.incidentCode}: ${r.resolved ? 'RESOLVED' : 'ESCALATED (still open)'} in ${(r.durationMs / 1000).toFixed(1)}s`);
+  for (const e of r.executed) console.log(`  ${e.ok ? 'done' : 'FAILED'}: ${e.summary}`);
+  if (!r.executed.length) console.log('  no automated action executed');
+  if (r.verification) console.log(`Verification: ${r.verification}`);
+  if (r.escalation) console.log(`Escalation: ${r.escalation}`);
+  if (r.report) console.log(`\nReport: ${r.report.subject}\n${r.report.summary}`);
 }
