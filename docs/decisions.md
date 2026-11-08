@@ -68,3 +68,16 @@ document. Where they conflict with the original document, **this file wins**.
 ## Seeded technicians
 - Names were made up (owner said names don't matter). Seniors 06:00–18:00, juniors/interns
   12:00–00:00 Central, so 12:00–18:00 has both technicians of every specialty on duty.
+
+## Nemotron model roles (Phase 4+)
+All three models are free endpoints on build.nvidia.com and share one `nvapi-` key. Each role's
+model is configurable in `.env`, with automatic fallback to another model if one is unavailable.
+
+| Role | When | Model |
+|---|---|---|
+| Voice/chat front end (intent, worker ID, short replies) | live, during the call | `nemotron-3.5-lightning-30b-a3b` |
+| Investigation, risk assessment, technician coordination | during the call | `nemotron-3.5-super-vl-120b-a12b` |
+| Remediation planning/execution (kill process, load balancing, capacity decision) | after the call ends | `nemotron-3-ultra-550b-a55b` |
+| Final incident report, shift handoff briefings | after the call ends | `nemotron-3-ultra-550b-a55b` |
+
+DeepSeek is not used (the NVIDIA challenge is specifically Nemotron).
