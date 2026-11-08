@@ -1,0 +1,19 @@
+{
+  "name": "panic-not-found-spacetimedb",
+  "version": "1.0.0",
+  "private": true,
+  "description": "404: Panic Not Found — SpacetimeDB module (primary backend)",
+  "type": "module",
+  "scripts": {
+    "build": "spacetime build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --no-warnings --test test/*.test.ts",
+    "test:e2e": "node test/e2e.mjs"
+  },
+  "dependencies": {
+    "spacetimedb": "2.14.1"
+  },
+  "devDependencies": {
+    "typescript": "~5.6.2"
+  }
+}
