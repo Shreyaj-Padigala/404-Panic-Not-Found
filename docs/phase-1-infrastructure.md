@@ -160,6 +160,7 @@ containers restart automatically.
 | Container logs show `cloudwatch publish failed ... CredentialsProviderError` | Metadata hop limit is 1. EC2 → instance → **Actions → Instance settings → Modify instance metadata options** → hop limit **2**, then `cd ~/infra && docker compose -f docker-compose.yml -f docker-compose.aws.yml restart compute-1 compute-2`. |
 | `docker compose up` fails with an `awslogs` error | The instance role is missing. EC2 → instance → **Actions → Security → Modify IAM role** → `PanicNotFound-EC2-Role`. |
 | `permission denied ... docker.sock` | Log out and back in once after bootstrap (docker group membership). |
+| `./scenario.sh: Permission denied` or `set: pipefail: invalid option` (files copied from Windows) | On the instance: `sed -i 's/\r$//' ~/infra/*/*.sh && chmod +x ~/infra/*/*.sh` |
 | SSH times out | Your IP changed. EC2 → Security groups → edit the SSH rule → **My IP**. |
 
 ## What was verified before handoff
