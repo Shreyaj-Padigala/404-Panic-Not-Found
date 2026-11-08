@@ -169,7 +169,14 @@ async function twilioNumber(): Promise<{ sid: string; phone_number: string; voic
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${config.TWILIO_ACCOUNT_SID}/IncomingPhoneNumbers.json?${q}`, { headers: twilioAuth() });
   if (!res.ok) throw new Error(`Twilio HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const n = ((await res.json()) as any).incoming_phone_numbers?.[0];
-  if (!n) throw new Error(`${config.TWILIO_PHONE_NUMBER} is not a number on this Twilio account`);
+  if (!n) {
+    const all = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${config.TWILIO_ACCOUNT_SID}/IncomingPhoneNumbers.json`, { headers: twilioAuth() });
+    const owned = all.ok ? (((await all.json()) as any).incoming_phone_numbers ?? []).map((x: any) => x.phone_number) : [];
+    throw new Error(
+      `${config.TWILIO_PHONE_NUMBER} is not a number on this Twilio account. ` +
+        (owned.length ? `Numbers this account owns: ${owned.join(', ')} — put one of them in TWILIO_PHONE_NUMBER.` : 'This account owns no phone numbers yet — buy/claim one in the Twilio Console (Phone Numbers -> Buy a number).'),
+    );
+  }
   return n;
 }
 
