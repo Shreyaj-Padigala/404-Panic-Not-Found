@@ -20,14 +20,14 @@ reset() {
 }
 
 overload_compute1() {
-  for n in render-batch-a render-batch-b render-batch-c; do "$here/job.sh" add compute-1 "$n" 25 >/dev/null; done
+  for n in render-batch-a render-batch-b render-batch-c; do bash "$here/job.sh" add compute-1 "$n" 25 >/dev/null; done
 }
 
 case "${1:-}" in
-  runaway)       reset; "$here/runaway.sh" start compute-1 ;;
+  runaway)       reset; bash "$here/runaway.sh" start compute-1 ;;
   rebalanceable) reset; overload_compute1; echo "compute-1 overloaded with migratable jobs; compute-2 has headroom" ;;
   unbalanceable) reset; overload_compute1
-                 for n in etl-batch-a etl-batch-b etl-batch-c; do "$here/job.sh" add compute-2 "$n" 23 >/dev/null; done
+                 for n in etl-batch-a etl-batch-b etl-batch-c; do bash "$here/job.sh" add compute-2 "$n" 23 >/dev/null; done
                  echo "both compute resources loaded; combined load cannot fit under 90 % each" ;;
   reset)         reset ;;
   *) sed -n '2,7p' "$0" >&2; exit 2 ;;
