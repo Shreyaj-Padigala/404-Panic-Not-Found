@@ -40,7 +40,15 @@ document. Where they conflict with the original document, **this file wins**.
 ## Authentication
 - Phone: the **worker_id is the only verification**. The admin's worker_id is `"admin"`.
 - Web: password auth; technicians `@datacenter.com`, admin `shreyajpadigala@gmail.com`.
-- The 8 technicians are **seeded**; sign-up for new technicians remains available.
+- The 8 technicians are **seeded** (demo password `Datacenter!2026`); sign-up for new
+  technicians remains available. New technicians start with specialty `unassigned` until the
+  administrator sets their role.
+- Passwords: 8–128 chars, salted scrypt hashes in a private table; 5 failed sign-ins lock the
+  account for 5 minutes.
+- The administrator registers through sign-up (first registration wins); the database owner can
+  reset it with `reset_admin_account`.
+- Administrator edits technician job title, seniority, specialty, shift, starting incident count
+  and active flag; technicians may change only their own name and password.
 
 ## UI / permissions
 - Technicians can **see everything**, but may only use the agent to change resources

@@ -3,212 +3,63 @@
 // Phase 2: data model, seed data, detection thresholds, incident lifecycle, assignment
 // rules, recovery verification, handoffs, agent events and service authorization.
 // Phase 3 adds password accounts, sessions and admin/technician reducers.
-import { SenderError, t, type InferSchema, type ReducerCtx } from 'spacetimedb/server';
-import { ScheduleAt, Timestamp } from 'spacetimedb';
+import { SenderError, t } from 'spacetimedb/server';
+import { ScheduleAt } from 'spacetimedb';
 import spacetimedb, { maintenanceTimer } from './schema';
 import {
   CONDITION_INCIDENTS,
   INCIDENT_STATUSES,
   INCIDENT_TYPES,
-  OPEN_STATUSES,
   PRIORITY_RANK,
   SPECIALTIES,
   THRESHOLDS,
   computeConditions,
   facilityLevel,
   facilityPriority,
-  incidentCode,
   ineligibilityReasons,
-  resourceStatus,
 } from './rules';
-import { centralMinuteOfDay, formatMinute, isWithinShift } from './time';
+import { formatMinute } from './time';
+import { createAccount, requireAdminOrService } from './accounts';
+import {
+  FACILITY_INCIDENT_TYPE,
+  MAINTENANCE_INTERVAL_MICROS,
+  MICROS,
+  conditionHeldSec,
+  getIncident,
+  logEvent,
+  nextCounter,
+  notify,
+  nowMicros,
+  openIncident,
+  refreshDuty,
+  refreshResourceStatus,
+  releaseAssignment,
+  requireOpen,
+  requireService,
+  secondsSince,
+  snapshotMetrics,
+  trackCondition,
+  type MetricsValue,
+} from './helpers';
 
 export default spacetimedb;
 
-type Ctx = ReducerCtx<InferSchema<typeof spacetimedb>>;
-type MetricsValue = { cpuPercent: number; memoryPercent: number; diskAvailablePercent: number; healthy: boolean };
+// Accounts, sessions and technician management (Phase 3).
+export {
+  adminResetPassword,
+  adminUpdateTechnician,
+  changePassword,
+  myAccount,
+  myAuthStatus,
+  resetAdminAccount,
+  signIn,
+  signOut,
+  signUp,
+  updateMyName,
+} from './accounts';
 
-const MICROS = 1_000_000n;
-const MAINTENANCE_INTERVAL_MICROS = 15n * MICROS;
-const FACILITY_INCIDENT_TYPE: Record<string, string> = {
-  cooling: 'cooling_warning',
-  water: 'water_warning',
-  electrical: 'electrical_warning',
-};
-
-// ================================================================== helpers
-
-function nowMicros(ctx: Ctx): bigint {
-  return ctx.timestamp.microsSinceUnixEpoch;
-}
-
-function secondsSince(ctx: Ctx, ts: Timestamp): number {
-  return Number(nowMicros(ctx) - ts.microsSinceUnixEpoch) / 1e6;
-}
-
-function requireService(ctx: Ctx): void {
-  if (!ctx.db.serviceAccount.identity.find(ctx.sender)) {
-    throw new SenderError('not authorized: this reducer is reserved for the backend service');
-  }
-}
-
-function nextCounter(ctx: Ctx, name: string): bigint {
-  const row = ctx.db.counter.name.find(name);
-  const value = (row?.value ?? 0n) + 1n;
-  if (row) ctx.db.counter.name.update({ name, value });
-  else ctx.db.counter.insert({ name, value });
-  return value;
-}
-
-/** Tracks when a condition became continuously true. Returns seconds held (or -1 if false). */
-function trackCondition(ctx: Ctx, key: string, active: boolean): number {
-  const row = ctx.db.conditionState.key.find(key);
-  if (!active) {
-    if (row) ctx.db.conditionState.key.delete(key);
-    return -1;
-  }
-  if (!row) {
-    ctx.db.conditionState.insert({ key, since: ctx.timestamp });
-    return 0;
-  }
-  return secondsSince(ctx, row.since);
-}
-
-function conditionHeldSec(ctx: Ctx, key: string): number {
-  const row = ctx.db.conditionState.key.find(key);
-  return row ? secondsSince(ctx, row.since) : -1;
-}
-
-function logEvent(
-  ctx: Ctx,
-  e: { workflowId: string; incidentId?: bigint; agent: string; kind: string; summary: string; detail?: string },
-) {
-  ctx.db.agentEvent.insert({
-    eventId: 0n,
-    seq: nextCounter(ctx, 'agent_event'),
-    workflowId: e.workflowId,
-    incidentId: e.incidentId,
-    agent: e.agent,
-    kind: e.kind,
-    summary: e.summary,
-    detail: e.detail ?? '',
-    createdAt: ctx.timestamp,
-  });
-}
-
-function notify(ctx: Ctx, n: { workerId?: number; incidentId?: bigint; kind: string; message: string }) {
-  ctx.db.notification.insert({ notificationId: 0n, workerId: n.workerId, incidentId: n.incidentId, kind: n.kind, message: n.message, createdAt: ctx.timestamp });
-}
-
-function getIncident(ctx: Ctx, incidentId: bigint) {
-  const inc = ctx.db.incident.incidentId.find(incidentId);
-  if (!inc) throw new SenderError(`incident ${incidentId} not found`);
-  return inc;
-}
-
-function requireOpen(inc: { status: string; code: string }) {
-  if (inc.status === 'resolved') throw new SenderError(`${inc.code} is already resolved`);
-}
-
-function snapshotMetrics(ctx: Ctx, resourceId: string | undefined): MetricsValue | undefined {
-  if (!resourceId) return undefined;
-  const r = ctx.db.computeResource.resourceId.find(resourceId);
-  if (!r) return undefined;
-  return { cpuPercent: r.cpuPercent, memoryPercent: r.memoryPercent, diskAvailablePercent: r.diskAvailablePercent, healthy: r.healthy };
-}
-
-function openIncidentsFor(ctx: Ctx, resourceId: string) {
-  return [...ctx.db.incident.iter()].filter((i) => i.resourceId === resourceId && OPEN_STATUSES.includes(i.status));
-}
-
-function refreshResourceStatus(ctx: Ctx, resourceId: string) {
-  const r = ctx.db.computeResource.resourceId.find(resourceId);
-  if (!r) return;
-  const stale = !r.lastSampleAt || secondsSince(ctx, r.lastSampleAt) > THRESHOLDS.offlineAfterSec;
-  const worst = openIncidentsFor(ctx, resourceId)
-    .map((i) => i.priority)
-    .sort((a, b) => (PRIORITY_RANK[a] ?? 9) - (PRIORITY_RANK[b] ?? 9))[0];
-  const warningActive = ['cpu_high', 'memory_high', 'disk_low', 'unhealthy'].some((c) => conditionHeldSec(ctx, `${resourceId}:${c}`) >= 0);
-  const status = resourceStatus({ stale, worstOpenPriority: worst ?? null, warningActive });
-  if (status !== r.status) ctx.db.computeResource.resourceId.update({ ...r, status });
-}
-
-function refreshDuty(ctx: Ctx) {
-  const minute = centralMinuteOfDay(Number(nowMicros(ctx) / 1000n));
-  for (const tech of ctx.db.technician.iter()) {
-    const onDuty = tech.active && isWithinShift(minute, tech.shiftStartMinute, tech.shiftEndMinute);
-    if (onDuty !== tech.isOnDuty) {
-      ctx.db.technician.workerId.update({ ...tech, isOnDuty: onDuty });
-      notify(ctx, { workerId: tech.workerId, kind: 'shift', message: `${tech.name} is now ${onDuty ? 'On Duty' : 'Off Duty'}` });
-    }
-  }
-}
-
-/** Creates an incident unless the same type is already open for the same resource. */
-function openIncident(
-  ctx: Ctx,
-  o: { incidentType: string; resourceId?: string; originalWarning: string; title?: string; simulated: boolean; priority?: string },
-) {
-  const info = INCIDENT_TYPES[o.incidentType];
-  if (!info) throw new SenderError(`unknown incident type ${o.incidentType}`);
-  const duplicate = [...ctx.db.incident.iter()].find(
-    (i) => i.incidentType === o.incidentType && i.resourceId === o.resourceId && OPEN_STATUSES.includes(i.status),
-  );
-  if (duplicate) return duplicate;
-
-  const n = nextCounter(ctx, 'incident');
-  const code = incidentCode(n);
-  const row = ctx.db.incident.insert({
-    incidentId: n,
-    code,
-    incidentType: o.incidentType,
-    category: info.category,
-    resourceId: o.resourceId,
-    title: o.title ?? `${info.label}${o.resourceId ? ` on ${o.resourceId}` : ''}`,
-    originalWarning: o.originalWarning,
-    priority: o.priority ?? info.priority,
-    status: 'open',
-    simulated: o.simulated,
-    requiredSpecialty: info.specialty,
-    rootCause: undefined,
-    severity: undefined,
-    recommendedAction: undefined,
-    assignedWorkerId: undefined,
-    assignedAt: undefined,
-    queueReason: undefined,
-    escalationReason: undefined,
-    beforeMetrics: info.category === 'compute' ? snapshotMetrics(ctx, o.resourceId) : undefined,
-    afterMetrics: undefined,
-    verificationResult: undefined,
-    createdAt: ctx.timestamp,
-    updatedAt: ctx.timestamp,
-    resolvedAt: undefined,
-  });
-  logEvent(ctx, { workflowId: `detect-${code}`, incidentId: n, agent: 'system', kind: 'stage', summary: `${code} opened: ${row.title}`, detail: o.originalWarning });
-  notify(ctx, { incidentId: n, kind: 'incident_opened', message: `${code} [${row.priority}] ${row.title}` });
-  if (o.resourceId) refreshResourceStatus(ctx, o.resourceId);
-  return row;
-}
-
-/** Frees the technician and resource held by an incident; closes the open assignment row. */
-function releaseAssignment(ctx: Ctx, incidentId: bigint, workerId: number, endReason: string, countAsHandled: boolean) {
-  const tech = ctx.db.technician.workerId.find(workerId);
-  if (tech && tech.assignedIncidentId === incidentId) {
-    ctx.db.technician.workerId.update({
-      ...tech,
-      isBusy: false,
-      assignedIncidentId: undefined,
-      assignedResourceId: undefined,
-      incidentsHandled: tech.incidentsHandled + (countAsHandled ? 1 : 0),
-    });
-  }
-  for (const r of ctx.db.computeResource.iter()) {
-    if (r.assignedWorkerId === workerId) ctx.db.computeResource.resourceId.update({ ...r, assignedWorkerId: undefined });
-  }
-  for (const a of ctx.db.assignment.incidentId.filter(incidentId)) {
-    if (a.workerId === workerId && !a.endedAt) ctx.db.assignment.assignmentId.update({ ...a, endedAt: ctx.timestamp, endReason });
-  }
-}
+/** Demo password for the 8 seeded technicians (documented; change via the admin page). */
+const SEED_TECHNICIAN_PASSWORD = 'Datacenter!2026';
 
 // ================================================================== lifecycle
 
@@ -248,6 +99,7 @@ export const init = spacetimedb.init((ctx) => {
       active: true,
       createdAt: ctx.timestamp,
     });
+    createAccount(ctx, { email: `${first}.${last}@datacenter.com`, name, role: 'technician', workerId, password: SEED_TECHNICIAN_PASSWORD });
   }
 
   for (const [resourceId, displayName] of [['compute-1', 'Compute Resource 1'], ['compute-2', 'Compute Resource 2']]) {
@@ -623,11 +475,11 @@ export const callEnded = spacetimedb.reducer({ callSid: t.string() }, (ctx, { ca
 
 // ================================================================== demo / operations helpers
 
-/** Change a technician's shift (Central time, minutes after midnight). Admin UI comes in Phase 3. */
+/** Change a technician's shift (Central time, minutes after midnight). Administrator or service. */
 export const setTechnicianShift = spacetimedb.reducer(
   { workerId: t.u32(), shiftStartMinute: t.u16(), shiftEndMinute: t.u16() },
   (ctx, { workerId, shiftStartMinute, shiftEndMinute }) => {
-    requireService(ctx);
+    requireAdminOrService(ctx);
     if (shiftStartMinute >= 1440 || shiftEndMinute >= 1440) throw new SenderError('minutes must be 0-1439');
     const tech = ctx.db.technician.workerId.find(workerId);
     if (!tech) throw new SenderError(`worker ${workerId} not found`);

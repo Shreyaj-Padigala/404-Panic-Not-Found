@@ -1,4 +1,4 @@
-// End-to-end test of the SpacetimeDB module against a running server (real time, ~3 min).
+// End-to-end test of detection, incidents, assignment, recovery and handoffs (real time, ~3 min).
 //
 //   spacetime start --in-memory                       # terminal 1 (local server)
 //   spacetime publish -s local -p . --delete-data --yes panic-test
@@ -6,50 +6,8 @@
 //
 // Uses the CLI login token (database owner = first service account) and a fresh anonymous
 // identity to check authorization.
-import { readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import assert from 'node:assert/strict';
-
-const URL_ = process.env.STDB_URL ?? 'http://127.0.0.1:3000';
-const DB = process.env.STDB_DB ?? 'panic-test';
-const cliToml = readFileSync(process.env.SPACETIME_CONFIG ?? `${homedir()}/.config/spacetime/cli.toml`, 'utf8');
-const OWNER = cliToml.match(/^spacetimedb_token\s*=\s*"([^"]+)"/m)[1];
-
-const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
-const some = (v) => ({ some: v });
-const none = { none: [] };
-
-async function call(reducer, args, token = OWNER) {
-  const res = await fetch(`${URL_}/v1/database/${DB}/call/${reducer}`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify(args),
-  });
-  const text = await res.text();
-  return { ok: res.ok, status: res.status, text };
-}
-async function mustCall(reducer, args) {
-  const r = await call(reducer, args);
-  assert.ok(r.ok, `${reducer} failed: ${r.status} ${r.text}`);
-}
-async function mustFail(reducer, args, pattern) {
-  const r = await call(reducer, args);
-  assert.equal(r.ok, false, `${reducer} should have failed`);
-  assert.match(r.text, pattern);
-  return r.text;
-}
-/** Runs SQL and decodes rows to objects (options -> value | null). */
-async function sql(query) {
-  const res = await fetch(`${URL_}/v1/database/${DB}/sql`, { method: 'POST', headers: { authorization: `Bearer ${OWNER}` }, body: query });
-  const body = await res.text();
-  assert.ok(res.ok, `sql failed (${query}): ${body}`);
-  const [result] = JSON.parse(body);
-  const cols = result.schema.elements.map((e) => ({ name: e.name.some, isOption: !!e.algebraic_type.Sum }));
-  return result.rows.map((row) =>
-    Object.fromEntries(row.map((v, i) => [cols[i].name, cols[i].isOption ? (v[0] === 0 ? v[1] : null) : v])),
-  );
-}
-const one = async (q) => (await sql(q))[0];
+import { call, done, log, mustCall, mustFail, newIdentity, none, one, sleep, some, sql } from './lib.mjs';
 
 const metrics = (resourceId, cpu, opts = {}) =>
   mustCall('record_compute_metrics', [resourceId, cpu, opts.mem ?? 20, opts.disk ?? 80, opts.healthy ?? true, opts.jobs ?? 2, 'e2e-test']);
@@ -63,12 +21,9 @@ async function feed(seconds, cpu1, cpu2 = 20) {
   }
 }
 
-let step = 0;
-const log = (msg) => console.log(`[${String(++step).padStart(2)}] ${msg}`);
-
 // ---------------------------------------------------------------- authorization
 log('anonymous identity cannot call service reducers');
-const anon = await (await fetch(`${URL_}/v1/identity`, { method: 'POST' })).json();
+const anon = await newIdentity();
 const denied = await call('record_compute_metrics', ['compute-1', 99, 20, 80, true, 2, 'attacker'], anon.token);
 assert.equal(denied.ok, false);
 assert.match(denied.text, /not authorized/);
@@ -215,4 +170,4 @@ log('no samples for > 30 s -> maintenance tick marks resources offline (gray)');
 await sleep(47);
 assert.equal((await one(`SELECT status FROM compute_resource WHERE resource_id = 'compute-1'`)).status, 'offline');
 
-console.log(`\nALL ${step} CHECKS PASSED`);
+done();
