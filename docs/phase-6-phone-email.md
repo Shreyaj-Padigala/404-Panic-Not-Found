@@ -155,8 +155,16 @@ with correctly signed webhook requests by `test/call-sim.mjs`):
 - Unit tests: 16 (signature, TwiML, worker-ID parsing, intent rules, operator-request matching,
   SQL decoding, guardrails, load balancing).
 
-**Not testable in the sandbox — confirmed on your laptop by `npm run check` and a real call:**
-real Twilio calls and speech recognition, Cartesia audio, Gmail delivery.
+**Verified on the real setup:** `npm run check` passed all nine checks (SpacetimeDB, Docker over SSH,
+CloudWatch ×2, NVIDIA, Twilio number +1 636 837 0642 with webhook, Cartesia 0.48 s, Gmail, public
+URL). A real call followed the script end to end (worker ID → health → "get the right person to fix
+this" → assignment → hang-up), recovery ran on EC2 afterwards, and both the warning email and the
+final report email were delivered.
+
+Setup issues found on the laptop and fixed: the default Cartesia model `sonic-2` was sunsetted (now
+`sonic-latest`); `PUBLIC_BASE_URL` without `https://` (now added automatically); Gmail app password
+entered with spaces (now stripped); `.env` changes need an `npm start` restart; the Twilio test
+wizard's "From" number is not owned by the account (phone-setup now lists the owned numbers).
 
 Bugs found and fixed while testing: SQL structured values (before/after metrics) decoded as
 positional arrays (emails showed `undefined%`); Nemotron Lightning mis-assigning fields for
