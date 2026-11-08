@@ -5,7 +5,7 @@ const { clampPriority, guardOperation } = await import('../src/agents/risk.ts');
 const { cpuPercent, memoryPercent } = await import('../src/docker.ts');
 
 const inc = (category: string, incidentType: string) => ({ category, incidentType, priority: 'P2' }) as any;
-const report = (workload_type: string) => ({ workload_type }) as any;
+const report = (workload_type: string, offending_processes: unknown[] = []) => ({ workload_type, offending_processes }) as any;
 const assessment = (approved_operation: string) => ({ approved_operation }) as any;
 
 test('priority is clamped to the policy for the incident category', () => {
@@ -23,6 +23,22 @@ test('recovery operation must match the diagnosed workload', () => {
   assert.equal(guardOperation(report('job_overload'), assessment('kill_process')), 'rebalance_jobs');
   assert.equal(guardOperation(report('job_overload'), assessment('stop_job')), 'stop_job');
   assert.equal(guardOperation(report('unknown'), assessment('none')), 'none');
+  // Real-run regression: model labelled a runaway as job overload and chose rebalance_jobs.
+  assert.equal(guardOperation(report('job_overload', [{ host_pid: 1, command: 'yes', cpu_percent: 82 }]), assessment('rebalance_jobs')), 'kill_process');
+});
+
+test('workload type is derived from the process evidence, not the model label', async () => {
+  const { reconcileWorkload } = await import('../src/agents/investigation.ts');
+  const evidence = [{ source: 'docker-mcp', tool: 'container_processes', args: {}, at: '', result: { container: 'compute-1', processes: [
+    { host_pid: 146611, cpu_percent: 82.7, command: 'yes', job: null },
+    { host_pid: 2, cpu_percent: 12, command: '/usr/local/bin/node /app/job.js --id=ingest-worker --share=12', job: { id: 'ingest-worker', share: 12 } },
+    { host_pid: 3, cpu_percent: 1, command: 'node server.js', job: null },
+  ] } }];
+  const r = reconcileWorkload({ workload_type: 'job_overload', offending_processes: [] } as any, evidence as any, 'compute-1');
+  assert.equal(r.workload_type, 'runaway_process');
+  assert.deepEqual(r.offending_processes, [{ host_pid: 146611, command: 'yes', cpu_percent: 82.7 }]);
+  const jobsOnly = { ...evidence[0], result: { container: 'compute-1', processes: evidence[0].result.processes.slice(1) } };
+  assert.equal(reconcileWorkload({ workload_type: 'job_overload', offending_processes: [] } as any, [jobsOnly] as any, 'compute-1').workload_type, 'job_overload');
 });
 
 test('docker CPU % is relative to the CPU limit; memory excludes page cache', () => {

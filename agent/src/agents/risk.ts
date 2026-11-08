@@ -59,7 +59,8 @@ export function guardOperation(report: InvestigationReport, a: RiskAssessment): 
     application_failure: ['restart_container'],
     facility: ['facility_response'],
   };
-  const ok = expected[report.workload_type];
+  const workload = report.offending_processes?.length ? 'runaway_process' : report.workload_type;
+  const ok = expected[workload];
   return !ok || ok.includes(a.approved_operation) ? a.approved_operation : ok[0];
 }
 
