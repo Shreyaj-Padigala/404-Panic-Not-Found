@@ -50,3 +50,13 @@ document. Where they conflict with the original document, **this file wins**.
 
 ## Time
 - All schedules use **US Central time** (`America/Chicago`, CDT/CST as applicable).
+
+## Backend data visibility (Phase 2)
+- Operational tables are **public** (readable by any connected client) because technicians can
+  see everything; every write goes through a reducer that checks the caller.
+- Credentials, sessions, service identities and internal detection state are **private** tables.
+- The agent runtime is a **service identity** approved once by the database owner.
+
+## Seeded technicians
+- Names were made up (owner said names don't matter). Seniors 06:00–18:00, juniors/interns
+  12:00–00:00 Central, so 12:00–18:00 has both technicians of every specialty on duty.

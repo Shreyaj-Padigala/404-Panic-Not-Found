@@ -14,7 +14,7 @@ Three.js data center.
 | # | Phase | Status |
 |---|---|---|
 | 1 | AWS infrastructure & monitoring — [guide](docs/phase-1-infrastructure.md) | ✅ deployed & verified on EC2 |
-| 2 | SpacetimeDB backend (schema, technicians, incidents, assignments) | ⏳ |
+| 2 | SpacetimeDB backend (schema, technicians, incidents, assignments) — [guide](docs/phase-2-spacetimedb.md) | ✅ code ready, publish to Maincloud |
 | 3 | Authentication & technician management | ⏳ |
 | 4 | Multi-agent system (LangGraph, CloudWatch MCP, Docker MCP) | ⏳ |
 | 5 | Assignment, Docker Control API, recovery & verification, load balancing | ⏳ |
@@ -26,6 +26,7 @@ Three.js data center.
 
 ```
 docs/                      decisions + per-phase guides
+spacetimedb/                SpacetimeDB 2.14.1 TypeScript module (primary backend) + tests
 infra/
   compute/                 Compute Resource image (job runner, migratable CPU jobs, cgroup metrics)
   docker-compose.yml       compute-1, compute-2, cAdvisor
