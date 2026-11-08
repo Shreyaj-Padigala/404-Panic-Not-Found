@@ -1,0 +1,52 @@
+# Clarified Requirements & Decisions
+
+These are answers agreed with the project owner on top of the original project
+document. Where they conflict with the original document, **this file wins**.
+
+## Delivery
+- Built **one phase at a time**; the CPU-overload flow is made to work end to end
+  first, other scenarios (memory, disk, app failure, facility, network, handoffs)
+  come afterwards.
+- Accounts the owner has: AWS account (no EC2 yet), Gmail app password.
+  Still to create: EC2 instance, Twilio number, NVIDIA Nemotron API key, Cartesia key.
+
+## Where things run
+| Component | Location |
+|---|---|
+| `compute-1`, `compute-2` (+ cAdvisor, CloudWatch Agent) | AWS EC2 — nothing else runs there |
+| SpacetimeDB | Maincloud |
+| Agent runtime (LangGraph, Twilio webhooks, email, detection loop, Docker MCP, Docker Control API) | Owner's laptop, exposed to Twilio through a tunnel (ngrok) |
+| Docker access from the laptop | `DOCKER_HOST=ssh://ec2-user@<EC2>` — no Docker port is opened on EC2 |
+
+## Detection
+- CPU warning: **> 90 % for 30 s**. Recovered: **< 50 % stable for 60 s**.
+- Detection polls Docker stats every few seconds; CloudWatch is used for evidence
+  and agent MCP calls (CloudWatch alarm latency is too high to drive detection).
+- Each container is limited to **1 vCPU**; CPU % is relative to that limit.
+- The demo runaway load has **no timeout** (`yes > /dev/null` runs until recovery kills it).
+
+## Load balancing (new scenario)
+- Each compute resource runs a job runner with separate, **migratable CPU jobs**.
+- Two kinds of overload:
+  - **Runaway process** (`yes`) → technician assigned → process is killed.
+  - **Job overload** → Nemotron chooses which jobs to move between compute resources.
+- A deterministic check decides whether a placement exists with **both resources ≤ 90 %**
+  using whole jobs. If not (e.g. 95 % / 87 %), the incident stays open and the admin is
+  emailed to call back to terminate processes or consider buying a new compute resource.
+- Rebalancing **only happens after someone calls in** and a technician is assigned
+  (simulates a real data center where a person must initiate the fix).
+- The phone agent can execute "terminate job/process X on Compute N" (for now).
+
+## Authentication
+- Phone: the **worker_id is the only verification**. The admin's worker_id is `"admin"`.
+- Web: password auth; technicians `@datacenter.com`, admin `shreyajpadigala@gmail.com`.
+- The 8 technicians are **seeded**; sign-up for new technicians remains available.
+
+## UI / permissions
+- Technicians can **see everything**, but may only use the agent to change resources
+  that match their role/specialty.
+- The AI chat sidebar **auto-opens for the admin only** while a call is in progress and
+  closes when the call ends. Other users receive alerts instead.
+
+## Time
+- All schedules use **US Central time** (`America/Chicago`, CDT/CST as applicable).

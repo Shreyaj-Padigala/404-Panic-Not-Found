@@ -1,0 +1,11 @@
+{
+  "name": "panic-compute-resource",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Compute Resource job runner for 404: Panic Not Found",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": {
+    "@aws-sdk/client-cloudwatch": "^3.700.0"
+  }
+}

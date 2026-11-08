@@ -1,0 +1,31 @@
+{
+  "agent": {
+    "metrics_collection_interval": 10,
+    "run_as_user": "root"
+  },
+  "metrics": {
+    "namespace": "PanicNotFound/Host",
+    "append_dimensions": {
+      "InstanceId": "${aws:InstanceId}"
+    },
+    "aggregation_dimensions": [["InstanceId"]],
+    "metrics_collected": {
+      "cpu": {
+        "totalcpu": true,
+        "measurement": ["usage_active", "usage_user", "usage_system", "usage_iowait"]
+      },
+      "mem": {
+        "measurement": ["used_percent", "available_percent"]
+      },
+      "disk": {
+        "resources": ["/"],
+        "drop_device": true,
+        "measurement": ["used_percent", "free"]
+      },
+      "net": {
+        "resources": ["*"],
+        "measurement": ["bytes_sent", "bytes_recv", "err_in", "err_out", "drop_in", "drop_out"]
+      }
+    }
+  }
+}

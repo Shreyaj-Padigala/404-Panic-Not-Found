@@ -1,2 +1,43 @@
-# hack-utd-2026
-in progress but soon
+# 404: Panic Not Found
+Autonomous Data Center Incident Response — HackUTD 2026
+
+A multi-agent AI operations platform (NVIDIA Nemotron + LangGraph + SpacetimeDB) that monitors
+data center infrastructure, investigates root causes, assigns the right technician, executes an
+authorized recovery on their behalf, verifies it with fresh telemetry, and reports to the admin.
+Technicians reach the agent by phone (Twilio + Cartesia) or chat, inside an interactive
+Three.js data center.
+
+- Requirements decisions agreed during planning: [`docs/decisions.md`](docs/decisions.md)
+
+## Build phases
+
+| # | Phase | Status |
+|---|---|---|
+| 1 | AWS infrastructure & monitoring — [guide](docs/phase-1-infrastructure.md) | ✅ code ready, deploy to AWS |
+| 2 | SpacetimeDB backend (schema, technicians, incidents, assignments) | ⏳ |
+| 3 | Authentication & technician management | ⏳ |
+| 4 | Multi-agent system (LangGraph, CloudWatch MCP, Docker MCP) | ⏳ |
+| 5 | Assignment, Docker Control API, recovery & verification, load balancing | ⏳ |
+| 6 | Phone (Twilio), voice (Cartesia), email (Gmail SMTP) | ⏳ |
+| 7 | Frontend (login, Three.js data center, dashboard, portal, chat sidebar) | ⏳ |
+| 8 | End-to-end testing | ⏳ |
+
+## Repository layout
+
+```
+docs/                      decisions + per-phase guides
+infra/
+  compute/                 Compute Resource image (job runner, migratable CPU jobs, cgroup metrics)
+  docker-compose.yml       compute-1, compute-2, cAdvisor
+  docker-compose.aws.yml   EC2 overrides: CloudWatch metrics + awslogs
+  cloudwatch/              CloudWatch Agent config (host metrics)
+  ec2/bootstrap.sh         one-time EC2 setup
+  aws/create-alarms.sh     CloudWatch alarms (run in CloudShell)
+  scripts/                 status, jobs, runaway load, demo scenarios
+```
+
+## Quick local run (no AWS)
+
+```bash
+cd infra && docker compose up -d --build compute-1 compute-2 && ./scripts/status.sh
+```
