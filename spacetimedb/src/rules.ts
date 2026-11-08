@@ -4,10 +4,13 @@
 export const THRESHOLDS = {
   cpuWarningPercent: 90, // > 90 % ...
   cpuWarningSustainSec: 30, // ... for 30 s opens an incident
+  cpuWarningClearPercent: 80, // hysteresis: an active warning only clears below 80 %
   cpuRecoveredPercent: 50, // < 50 % ...
   memoryWarningPercent: 85,
+  memoryWarningClearPercent: 75,
   memoryRecoveredPercent: 70,
   diskAvailableWarningPercent: 15, // available storage below 15 %
+  diskAvailableClearPercent: 20,
   diskAvailableRecoveredPercent: 25,
   warningSustainSec: 30,
   unhealthySustainSec: 10,
@@ -79,15 +82,19 @@ export type MetricSample = {
   healthy: boolean;
 };
 
-/** Instantaneous conditions for one compute sample (sustain timing handled by the caller). */
-export function computeConditions(s: MetricSample): Record<string, boolean> {
+/**
+ * Conditions for one compute sample (sustain timing handled by the caller).
+ * Warnings use hysteresis: they start past the warning threshold but, once active, only clear past
+ * a lower "clear" threshold — so one noisy sample doesn't reset a sustained overload.
+ */
+export function computeConditions(s: MetricSample, wasActive: Record<string, boolean> = {}): Record<string, boolean> {
   const T = THRESHOLDS;
   return {
-    cpu_high: s.cpuPercent > T.cpuWarningPercent,
+    cpu_high: wasActive.cpu_high ? s.cpuPercent >= T.cpuWarningClearPercent : s.cpuPercent > T.cpuWarningPercent,
     cpu_recovered: s.cpuPercent < T.cpuRecoveredPercent,
-    memory_high: s.memoryPercent > T.memoryWarningPercent,
+    memory_high: wasActive.memory_high ? s.memoryPercent >= T.memoryWarningClearPercent : s.memoryPercent > T.memoryWarningPercent,
     memory_recovered: s.memoryPercent < T.memoryRecoveredPercent,
-    disk_low: s.diskAvailablePercent < T.diskAvailableWarningPercent,
+    disk_low: wasActive.disk_low ? s.diskAvailablePercent <= T.diskAvailableClearPercent : s.diskAvailablePercent < T.diskAvailableWarningPercent,
     disk_recovered: s.diskAvailablePercent > T.diskAvailableRecoveredPercent,
     unhealthy: !s.healthy,
     healthy: s.healthy,

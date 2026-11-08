@@ -32,6 +32,15 @@ test('thresholds', () => {
   assert.equal(facilityLevel(50_000, 45_000, 50_000), 'critical');
 });
 
+test('hysteresis: an active warning survives one noisy sample and clears only below the clear level', () => {
+  const s = (cpu: number) => ({ cpuPercent: cpu, memoryPercent: 10, diskAvailablePercent: 50, healthy: true });
+  assert.equal(computeConditions(s(85)).cpu_high, false, 'not active yet: 85 does not start a warning');
+  assert.equal(computeConditions(s(85.1), { cpu_high: true }).cpu_high, true, 'active: a dip to 85 keeps it');
+  assert.equal(computeConditions(s(79.9), { cpu_high: true }).cpu_high, false, 'clears below 80');
+  assert.equal(computeConditions({ ...s(10), diskAvailablePercent: 17 }, { disk_low: true }).disk_low, true);
+  assert.equal(computeConditions({ ...s(10), diskAvailablePercent: 21 }, { disk_low: true }).disk_low, false);
+});
+
 test('resource colors', () => {
   assert.equal(resourceStatus({ stale: true, worstOpenPriority: 'P1', warningActive: true }), 'offline');
   assert.equal(resourceStatus({ stale: false, worstOpenPriority: 'P1', warningActive: false }), 'critical');

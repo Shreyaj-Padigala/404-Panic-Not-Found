@@ -1,0 +1,34 @@
+{
+  "name": "panic-not-found-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "404: Panic Not Found \u2014 agent runtime (LangGraph + Nemotron, MCP, telemetry)",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "setup": "tsx src/cli.ts setup",
+    "telemetry": "tsx src/cli.ts telemetry",
+    "investigate": "tsx src/cli.ts investigate",
+    "mcp:docker": "tsx src/mcp/docker-server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@langchain/core": "1.3.5",
+    "@langchain/langgraph": "1.7.2",
+    "@langchain/openai": "1.8.2",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "dockerode": "5.0.1",
+    "dotenv": "18.0.9",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/dockerode": "4.0.2",
+    "@types/node": "26.6.6",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
