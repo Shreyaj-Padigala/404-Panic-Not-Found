@@ -50,13 +50,13 @@ const schema = z.object({
   // Cartesia text-to-speech (falls back to Twilio's built-in voice if unavailable)
   CARTESIA_API_KEY: z.string().optional(),
   CARTESIA_VOICE_ID: z.string().default('a0e99841-438c-4a64-b679-ae501e7d6091'),
-  CARTESIA_MODEL: z.string().default('sonic-2'),
+  CARTESIA_MODEL: z.string().default('sonic-latest'), // 'sonic-2' was sunsetted by Cartesia
   CARTESIA_VERSION: z.string().default('2025-04-16'),
   CARTESIA_URL: z.string().default('https://api.cartesia.ai/tts/bytes'),
 
   // Email (Gmail SMTP + app password)
-  GMAIL_USER: z.string().optional(),
-  GMAIL_APP_PASSWORD: z.string().optional(),
+  GMAIL_USER: z.string().optional().transform((v) => v?.trim() || undefined),
+  GMAIL_APP_PASSWORD: z.string().optional().transform((v) => v?.replace(/\s+/g, '') || undefined), // Google shows it with spaces
   ADMIN_EMAIL: z.string().default('shreyajpadigala@gmail.com'),
   /** Extra comma-separated recipients for warning emails (optional). */
   EMAIL_EXTRA_RECIPIENTS: z.string().default(''),
