@@ -3,6 +3,15 @@
 import Docker from 'dockerode';
 import { readFileSync } from 'node:fs';
 
+// docker-modem calls Node's legacy url.parse() internally for SSH hosts, which prints a harmless
+// DEP0170 deprecation warning on every connection. Drop only that specific warning.
+const emitWarning = process.emitWarning.bind(process);
+process.emitWarning = ((warning: string | Error, ...rest: any[]) => {
+  const code = typeof rest[0] === 'object' ? rest[0]?.code : rest[1];
+  if (code === 'DEP0170') return;
+  return (emitWarning as any)(warning, ...rest);
+}) as typeof process.emitWarning;
+
 export function createDocker(dockerHost = process.env.DOCKER_HOST, sshKeyPath = process.env.SSH_KEY_PATH): Docker {
   if (!dockerHost) return new Docker();
   // docker-modem re-parses DOCKER_HOST with Node's legacy url.parse (DEP0170 warning) even when

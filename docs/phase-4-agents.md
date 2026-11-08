@@ -167,5 +167,13 @@ Nemotron** (your key):
   Docker evidence).
 - Unit tests: agent guardrails and Docker metric math (3), SpacetimeDB rules incl. hysteresis (14).
 
-**Not testable in the sandbox — confirmed on your laptop in steps 3–6:** CloudWatch MCP with your
-real AWS key, and Docker over SSH to EC2.
+**Verified on the real setup** (Windows laptop → EC2 over SSH → Maincloud): `npm run check` passed
+all five checks (SpacetimeDB service access, Docker MCP over SSH, CloudWatch active alarms —
+`panic-compute-1-cpu-high` in ALARM — CloudWatch metric query with compute-1 at 99.8 %, NVIDIA).
+A real runaway on EC2 opened INC-0001 in SpacetimeDB; the three agents identified the `yes` process
+by PID, assessed P2 / `kill_process`, and assigned **Worker 2, Alex Morgan** in **17.5 s** with 5
+Nemotron requests.
+
+Issues found during the laptop run and fixed: the CloudWatch MCP server's real error was hidden
+(now surfaced — it was an invalid access key in `.env`), the first `uvx` launch slowed the first
+investigation to 73 s (MCP servers are now pre-started), and a harmless `DEP0170` warning.
