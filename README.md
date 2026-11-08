@@ -13,7 +13,7 @@ Three.js data center.
 
 | # | Phase | Status |
 |---|---|---|
-| 1 | AWS infrastructure & monitoring — [guide](docs/phase-1-infrastructure.md) | ✅ code ready, deploy to AWS |
+| 1 | AWS infrastructure & monitoring — [guide](docs/phase-1-infrastructure.md) | ✅ deployed & verified on EC2 |
 | 2 | SpacetimeDB backend (schema, technicians, incidents, assignments) | ⏳ |
 | 3 | Authentication & technician management | ⏳ |
 | 4 | Multi-agent system (LangGraph, CloudWatch MCP, Docker MCP) | ⏳ |
