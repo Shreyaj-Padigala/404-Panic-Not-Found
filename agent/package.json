@@ -8,6 +8,7 @@
     "start": "tsx src/main.ts",
     "setup": "tsx src/cli.ts setup",
     "check": "tsx src/cli.ts check",
+    "phone-setup": "tsx src/cli.ts phone-setup",
     "telemetry": "tsx src/cli.ts telemetry",
     "investigate": "tsx src/cli.ts investigate",
     "recover": "tsx src/cli.ts recover",
@@ -23,12 +24,15 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "dockerode": "5.0.1",
     "dotenv": "18.0.9",
+    "nodemailer": "8.0.11",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/dockerode": "4.0.2",
     "@types/node": "26.6.6",
+    "@types/nodemailer": "8.0.2",
     "tsx": "4.23.15",
+    "twilio": "6.3.0",
     "typescript": "5.9.3"
   },
   "engines": {

@@ -36,6 +36,28 @@ const schema = z.object({
   AGENT_THINKING: bool, // reasoning for in-call agents (slower, deeper)
   LLM_MAX_RPM: z.coerce.number().int().positive().default(30),
 
+  // Phone + chat server (exposed to Twilio through ngrok)
+  PORT: z.coerce.number().int().positive().default(8787),
+  PUBLIC_BASE_URL: z.string().optional(), // e.g. https://your-name.ngrok-free.dev
+  TWILIO_ACCOUNT_SID: z.string().optional(),
+  TWILIO_AUTH_TOKEN: z.string().optional(),
+  TWILIO_PHONE_NUMBER: z.string().optional(),
+  TWILIO_VALIDATE_SIGNATURE: z.string().default('true').transform((v) => v !== 'false'),
+
+  // Cartesia text-to-speech (falls back to Twilio's built-in voice if unavailable)
+  CARTESIA_API_KEY: z.string().optional(),
+  CARTESIA_VOICE_ID: z.string().default('a0e99841-438c-4a64-b679-ae501e7d6091'),
+  CARTESIA_MODEL: z.string().default('sonic-2'),
+  CARTESIA_VERSION: z.string().default('2025-04-16'),
+  CARTESIA_URL: z.string().default('https://api.cartesia.ai/tts/bytes'),
+
+  // Email (Gmail SMTP + app password)
+  GMAIL_USER: z.string().optional(),
+  GMAIL_APP_PASSWORD: z.string().optional(),
+  ADMIN_EMAIL: z.string().default('shreyajpadigala@gmail.com'),
+  /** Extra comma-separated recipients for warning emails (optional). */
+  EMAIL_EXTRA_RECIPIENTS: z.string().default(''),
+
   // Telemetry
   TELEMETRY_INTERVAL_SEC: z.coerce.number().positive().default(5),
   COMPUTE_RESOURCES: z.string().default('compute-1,compute-2'),

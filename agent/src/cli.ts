@@ -5,6 +5,8 @@ import { runIncidentWorkflow } from './workflow.ts';
 import { callMcp, closeMcp, warmMcp } from './mcp/clients.ts';
 import { chatModel, modelName } from './llm.ts';
 import { config } from './config.ts';
+import { cartesiaConfigured, synthesize } from './voice/tts.ts';
+import { emailConfigured, verifyEmail } from './email.ts';
 import { stdb } from './stdb.ts';
 import { startRecovery, type RecoveryResult } from './recovery/recover.ts';
 import { operatorAction, type Caller } from './recovery/operator.ts';
@@ -63,10 +65,41 @@ if (cmd === 'setup') {
     return `${pts.length} datapoints${pts.length ? `, latest ${pts[pts.length - 1].value.toFixed(1)}%` : ''}`;
   });
   await check(`NVIDIA ${modelName('voice')}`, async () => String((await chatModel('voice').invoke('Reply with just: ok')).content).slice(0, 40));
+  await check('Twilio credentials + phone number', async () => {
+    const n = await twilioNumber();
+    const expected = `${(config.PUBLIC_BASE_URL ?? '').replace(/\/$/, '')}/twilio/voice`;
+    return `${n.phone_number} voice webhook ${n.voice_url === expected ? 'OK' : `is "${n.voice_url || '(none)'}" — run npm run phone-setup`}`;
+  });
+  await check('Cartesia text-to-speech', async () => {
+    if (!cartesiaConfigured()) throw new Error('CARTESIA_API_KEY or PUBLIC_BASE_URL missing in .env');
+    const audio = await synthesize('Welcome to 404: Panic Not Found.', 10_000);
+    return `${Math.round(audio.length / 1024)} KB of audio`;
+  });
+  await check('Gmail SMTP', async () => {
+    if (!emailConfigured()) throw new Error('GMAIL_USER or GMAIL_APP_PASSWORD missing in .env');
+    await verifyEmail();
+    return `signed in as ${config.GMAIL_USER}`;
+  });
+  await check('Public URL (ngrok -> this laptop)', async () => {
+    if (!config.PUBLIC_BASE_URL) throw new Error('PUBLIC_BASE_URL missing in .env');
+    const res = await fetch(`${config.PUBLIC_BASE_URL.replace(/\/$/, '')}/health`, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status} — is ngrok running, and is npm start running?`);
+    return 'reachable';
+  });
   console.log('');
   for (const [name, ok, detail] of results) console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}\n      ${detail}`);
   console.log(results.every((r) => r[1]) ? '\nAll checks passed.' : '\nSome checks failed — see details above (CloudWatch server log: agent/logs/cloudwatch-mcp.log).');
   await closeMcp();
+  process.exit(0);
+} else if (cmd === 'phone-setup') {
+  // Points the Twilio number's voice webhook and status callback at this runtime (through ngrok).
+  if (!config.PUBLIC_BASE_URL) throw new Error('set PUBLIC_BASE_URL in .env first');
+  const n = await twilioNumber();
+  const base = config.PUBLIC_BASE_URL.replace(/\/$/, '');
+  const body = new URLSearchParams({ VoiceUrl: `${base}/twilio/voice`, VoiceMethod: 'POST', StatusCallback: `${base}/twilio/status`, StatusCallbackMethod: 'POST' });
+  const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${config.TWILIO_ACCOUNT_SID}/IncomingPhoneNumbers/${n.sid}.json`, { method: 'POST', headers: twilioAuth(), body });
+  if (!res.ok) throw new Error(`Twilio HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  console.log(`Configured ${n.phone_number}:\n  voice webhook  -> ${base}/twilio/voice\n  status updates -> ${base}/twilio/status`);
   process.exit(0);
 } else if (cmd === 'investigate') {
   await ensureServiceAccess();
@@ -122,7 +155,22 @@ if (cmd === 'setup') {
   await closeMcp();
   process.exit(0);
 } else {
-  console.log('usage: npm run setup | check | telemetry | investigate -- <INC> | recover -- <INC> | action -- <admin|workerId> <operation> ...');
+  console.log('usage: npm run setup | check | phone-setup | telemetry | investigate -- <INC> | recover -- <INC> | action -- <admin|workerId> <operation> ...');
+}
+
+function twilioAuth() {
+  if (!config.TWILIO_ACCOUNT_SID || !config.TWILIO_AUTH_TOKEN) throw new Error('TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN missing in .env');
+  return { authorization: `Basic ${Buffer.from(`${config.TWILIO_ACCOUNT_SID}:${config.TWILIO_AUTH_TOKEN}`).toString('base64')}` };
+}
+
+async function twilioNumber(): Promise<{ sid: string; phone_number: string; voice_url: string }> {
+  if (!config.TWILIO_PHONE_NUMBER) throw new Error('TWILIO_PHONE_NUMBER missing in .env');
+  const q = new URLSearchParams({ PhoneNumber: config.TWILIO_PHONE_NUMBER });
+  const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${config.TWILIO_ACCOUNT_SID}/IncomingPhoneNumbers.json?${q}`, { headers: twilioAuth() });
+  if (!res.ok) throw new Error(`Twilio HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const n = ((await res.json()) as any).incoming_phone_numbers?.[0];
+  if (!n) throw new Error(`${config.TWILIO_PHONE_NUMBER} is not a number on this Twilio account`);
+  return n;
 }
 
 async function findIncident(code: string | undefined) {
