@@ -6,6 +6,32 @@ import { eventLogger } from '../events.ts';
 import { controlRequest, OperationSchema, type Operation, type OperationResult } from '../control/api.ts';
 import { getControlApi, startRecovery, type RecoveryResult } from './recover.ts';
 import { OPEN_STATUSES } from '../../../spacetimedb/src/rules.ts';
+import { callMcp } from '../mcp/clients.ts';
+import { computeResources } from '../config.ts';
+
+/** Live jobs and notable non-job processes per compute resource (read-only Docker MCP). */
+export async function liveInventory(): Promise<Record<string, { jobs: string[]; processes: string[] }>> {
+  const inventory: Record<string, { jobs: string[]; processes: string[] }> = {};
+  await Promise.all(
+    computeResources.map(async (r) => {
+      const p = (await callMcp('docker', 'container_processes', { container: r })) as any;
+      inventory[r] = {
+        jobs: p.processes.filter((x: any) => x.job?.id).map((x: any) => x.job.id),
+        processes: p.processes.filter((x: any) => !x.job && x.cpu_percent >= 5 && !/node/.test(x.command)).map((x: any) => x.command.split(/\s+/)[0].split('/').pop()),
+      };
+    }),
+  );
+  return inventory;
+}
+
+/** Converts an extracted request into an approved Control API operation, or null if it doesn't match the live inventory. */
+export function toOperation(req: { operation: string; resource: string; job_id: string; command: string; to: string }, inventory: Record<string, { jobs: string[]; processes: string[] }>) {
+  return req.operation === 'stop_job' && inventory[req.resource]?.jobs.includes(req.job_id) ? { operation: 'stop_job', resource: req.resource, jobId: req.job_id }
+    : req.operation === 'kill_process' && inventory[req.resource]?.processes.includes(req.command) ? { operation: 'kill_process', resource: req.resource, command: req.command }
+    : req.operation === 'move_job' && inventory[req.resource]?.jobs.includes(req.job_id) && computeResources.includes(req.to) ? { operation: 'move_job', from: req.resource, to: req.to, jobId: req.job_id }
+    : req.operation === 'restart_container' && computeResources.includes(req.resource) ? { operation: 'restart_container', resource: req.resource }
+    : null;
+}
 
 export type Caller = 'admin' | { workerId: number };
 

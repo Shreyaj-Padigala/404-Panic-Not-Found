@@ -98,3 +98,10 @@ DeepSeek is not used (the NVIDIA challenge is specifically Nemotron).
 - Emails go to the administrator only by default (`EMAIL_EXTRA_RECIPIENTS` adds warning-email
   recipients). Warning on incident creation, final report on verified resolution, "action needed"
   on escalation; each recorded in `email_log` and never duplicated.
+
+## Frontend (Phase 7)
+- Style: high-tech holographic operations center, explicitly not a basic dashboard. The 3D data
+  center is the app; Operations, Portal and the AI agent open as panels over the live scene.
+- Served by the agent runtime (port 8787, shareable through ngrok); the browser talks to
+  SpacetimeDB directly for live data and sign-in, and to the runtime only for chat.
+- Chat requests are authenticated by reading `my_account` as the caller's own SpacetimeDB identity.

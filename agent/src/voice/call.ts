@@ -8,9 +8,7 @@ import { config } from '../config.ts';
 import { stdb } from '../stdb.ts';
 import { agentBus, type BusEvent } from '../events.ts';
 import { runIncidentWorkflow, type WorkflowResult } from '../workflow.ts';
-import { operatorAction } from '../recovery/operator.ts';
-import { callMcp } from '../mcp/clients.ts';
-import { computeResources } from '../config.ts';
+import { liveInventory, operatorAction, toOperation } from '../recovery/operator.ts';
 import {
   classifyIntent,
   extractOperatorRequest,
@@ -173,23 +171,9 @@ async function operator(sid: string, s: CallState, text: string): Promise<string
   if (c.kind === 'technician' && c.specialty !== 'compute_hardware') {
     return askRequest(`Sorry, your role doesn't allow changes to compute resources. Anything else?`);
   }
-  const inventory: Record<string, { jobs: string[]; processes: string[] }> = {};
-  await Promise.all(
-    computeResources.map(async (r) => {
-      const p = (await callMcp('docker', 'container_processes', { container: r })) as any;
-      inventory[r] = {
-        jobs: p.processes.filter((x: any) => x.job?.id).map((x: any) => x.job.id),
-        processes: p.processes.filter((x: any) => !x.job && x.cpu_percent >= 5 && !/node/.test(x.command)).map((x: any) => x.command.split(/\s+/)[0].split('/').pop()),
-      };
-    }),
-  );
+  const inventory = await liveInventory();
   const req = await extractOperatorRequest(text, inventory);
-  const op =
-    req.operation === 'stop_job' && inventory[req.resource]?.jobs.includes(req.job_id) ? { operation: 'stop_job', resource: req.resource, jobId: req.job_id }
-    : req.operation === 'kill_process' && inventory[req.resource]?.processes.includes(req.command) ? { operation: 'kill_process', resource: req.resource, command: req.command }
-    : req.operation === 'move_job' && inventory[req.resource]?.jobs.includes(req.job_id) && computeResources.includes(req.to) ? { operation: 'move_job', from: req.resource, to: req.to, jobId: req.job_id }
-    : req.operation === 'restart_container' && computeResources.includes(req.resource) ? { operation: 'restart_container', resource: req.resource }
-    : null;
+  const op = toOperation(req, inventory);
   if (!op) return askRequest("Sorry, I couldn't match that to a job or process. Please say the job name and the compute resource, for example: stop job E T L batch A on compute two.");
   try {
     const out = await operatorAction(c.kind === 'admin' ? 'admin' : { workerId: c.workerId }, op);

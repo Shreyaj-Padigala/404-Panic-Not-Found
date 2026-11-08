@@ -19,7 +19,7 @@ Three.js data center.
 | 4 | Multi-agent system (LangGraph, CloudWatch MCP, Docker MCP) — [guide](docs/phase-4-agents.md) | ✅ verified on laptop + EC2 + Maincloud (CloudWatch, Docker over SSH, Nemotron) |
 | 5 | Docker Control API, automated recovery & verification, load balancing — [guide](docs/phase-5-recovery.md) | ✅ verified on EC2 (runaway resolved automatically) |
 | 6 | Phone (Twilio), voice (Cartesia), email (Gmail SMTP) — [guide](docs/phase-6-phone-email.md) | ✅ verified: real call to +1 636 837 0642, Cartesia voice, both emails delivered |
-| 7 | Frontend (login, Three.js data center, dashboard, portal, chat sidebar) | ⏳ |
+| 7 | Frontend: 3D data center, operations console, portal, AI sidebar — [guide](docs/phase-7-frontend.md) | ✅ code ready, build & open on your laptop |
 | 8 | End-to-end testing | ⏳ |
 
 ## Repository layout
@@ -27,7 +27,8 @@ Three.js data center.
 ```
 docs/                      decisions + per-phase guides
 spacetimedb/                SpacetimeDB 2.14.1 TypeScript module (primary backend) + tests
-agent/                      agent runtime: telemetry, LangGraph + Nemotron agents, MCP servers/clients
+agent/                      agent runtime: telemetry, LangGraph + Nemotron agents, MCP, phone, email, chat API
+web/                        frontend: Three.js data center + holographic panels (Vite + SpacetimeDB SDK)
 infra/
   compute/                 Compute Resource image (job runner, migratable CPU jobs, cgroup metrics)
   docker-compose.yml       compute-1, compute-2, cAdvisor
