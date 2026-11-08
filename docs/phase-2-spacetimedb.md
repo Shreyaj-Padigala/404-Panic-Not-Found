@@ -141,4 +141,4 @@ Against a local SpacetimeDB **2.14.1** server (same version and commit as your C
   incident at P3 escalating to P1 at the critical level; agent events and call sessions; resources
   turning gray after 30 s without samples.
 
-**Not yet verified on Maincloud** — that's step 3–4 above (and the optional e2e run).
+**Verified on Maincloud** (`panic-not-found-hackutd`): seed data checked and all 25 end-to-end checks passed, then the database was reset with `--delete-data`.
