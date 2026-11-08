@@ -16,7 +16,7 @@ Three.js data center.
 | 1 | AWS infrastructure & monitoring — [guide](docs/phase-1-infrastructure.md) | ✅ deployed & verified on EC2 |
 | 2 | SpacetimeDB backend (schema, technicians, incidents, assignments) — [guide](docs/phase-2-spacetimedb.md) | ✅ deployed & verified on Maincloud (`panic-not-found-hackutd`) |
 | 3 | Authentication & technician management — [guide](docs/phase-3-accounts.md) | ✅ deployed & verified on Maincloud (admin account created) |
-| 4 | Multi-agent system (LangGraph, CloudWatch MCP, Docker MCP) — [guide](docs/phase-4-agents.md) | ✅ code ready, run on your laptop |
+| 4 | Multi-agent system (LangGraph, CloudWatch MCP, Docker MCP) — [guide](docs/phase-4-agents.md) | ✅ verified on laptop + EC2 + Maincloud (CloudWatch, Docker over SSH, Nemotron) |
 | 5 | Assignment, Docker Control API, recovery & verification, load balancing | ⏳ |
 | 6 | Phone (Twilio), voice (Cartesia), email (Gmail SMTP) | ⏳ |
 | 7 | Frontend (login, Three.js data center, dashboard, portal, chat sidebar) | ⏳ |
