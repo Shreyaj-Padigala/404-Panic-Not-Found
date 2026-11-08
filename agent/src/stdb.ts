@@ -50,7 +50,12 @@ class SpacetimeClient {
   /** Runs SQL and decodes rows into objects (option columns become value | null). */
   async sql<T = Record<string, any>>(query: string): Promise<T[]> {
     await this.init();
-    const res = await fetch(this.url('/sql'), { method: 'POST', headers: { authorization: `Bearer ${this.token}` }, body: query });
+    return this.sqlAs<T>(this.token!, query);
+  }
+
+  /** Runs SQL as another identity (e.g. a browser user's token, to read their my_account view). */
+  async sqlAs<T = Record<string, any>>(token: string, query: string): Promise<T[]> {
+    const res = await fetch(this.url('/sql'), { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: query });
     const body = await res.text();
     if (!res.ok) throw new Error(`sql failed (${query}): ${body}`);
     const [result] = JSON.parse(body);

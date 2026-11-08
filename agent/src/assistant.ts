@@ -60,7 +60,7 @@ const RULES: Array<[Intent, RegExp]> = [
   ['operator_action', /\b(stop|terminate|kill|end|restart|move|shut down)\b.*\b(job|process|compute|container|batch|worker)\b/],
   ['who_handling', /\bwho('?s| is)\b.*\b(handling|working|assigned|on it|fixing)\b/],
   ['latest_resolved', /\b(latest|last|most recent|recent)\b.*\bresolved\b|\bresolved incident\b/],
-  ['resolve', /\b(fix|resolve|repair|right person|someone|somebody|assign|dispatch|take care|handle (it|this)|asap)\b/],
+  ['resolve', /\b(fix|resolve|repair|right person|someone|somebody|assign|dispatch|take care|handle (it|this)|asap|investigate|look into|diagnose)\b/],
   ['health', /\b(health|healthy|status|how('?s| is| are)\b.*\b(doing|data ?cent(er|re)|things|looking)|what('?s| is) (going on|happening)|any (issues|problems|incidents))\b/],
 ];
 
@@ -103,9 +103,15 @@ export async function healthSummary(): Promise<string> {
   return `${capitalize(parts.join('. '))}.${healthyCount ? ' Other resources are healthy.' : ''}`;
 }
 
-/** The incident a "get someone to fix this" request refers to: most urgent unassigned open one. */
-export async function incidentNeedingAssignment(): Promise<Inc | null> {
-  const open = (await stdb.sql<Inc>('SELECT * FROM incident')).filter((i) => ['open', 'queued', 'investigating'].includes(i.status) && i.assignedWorkerId == null);
+/** "compute resource 1" / "compute two" / "CR-2" mentioned in a request. */
+export function mentionedResource(text: string): string | null {
+  const m = text.toLowerCase().match(/\b(?:compute(?:\s+resource)?|cr)[\s-]*(one|two|1|2)\b/);
+  return m ? `compute-${{ one: '1', two: '2', '1': '1', '2': '2' }[m[1]]}` : null;
+}
+
+/** The incident a "get someone to fix this" request refers to: most urgent unassigned open one (optionally on a resource). */
+export async function incidentNeedingAssignment(resourceId?: string | null): Promise<Inc | null> {
+  const open = (await stdb.sql<Inc>('SELECT * FROM incident')).filter((i) => ['open', 'queued', 'investigating'].includes(i.status) && i.assignedWorkerId == null && (!resourceId || i.resourceId === resourceId));
   open.sort((a, b) => (PRIORITY_RANK[a.priority] ?? 9) - (PRIORITY_RANK[b.priority] ?? 9) || a.incidentId - b.incidentId);
   return open[0] ?? null;
 }
