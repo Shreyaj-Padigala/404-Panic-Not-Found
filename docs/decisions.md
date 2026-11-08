@@ -20,6 +20,8 @@ document. Where they conflict with the original document, **this file wins**.
 
 ## Detection
 - CPU warning: **> 90 % for 30 s**. Recovered: **< 50 % stable for 60 s**.
+- Hysteresis (added in Phase 4 after testing): an active CPU warning only clears below 80 %
+  (memory 85 → 75 %, disk available 15 → 20 %), so a single noisy sample can't reset the timer.
 - Detection polls Docker stats every few seconds; CloudWatch is used for evidence
   and agent MCP calls (CloudWatch alarm latency is too high to drive detection).
 - Each container is limited to **1 vCPU**; CPU % is relative to that limit.

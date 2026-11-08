@@ -186,7 +186,10 @@ export const recordComputeMetrics = spacetimedb.reducer(
     ctx.db.metricSample.insert({ sampleId: 0n, resourceId: a.resourceId, ...sample, runningJobs: a.runningJobs, source: a.source, recordedAt: ctx.timestamp });
 
     const held: Record<string, number> = {};
-    for (const [cond, active] of Object.entries(computeConditions(sample))) {
+    const wasActive = Object.fromEntries(
+      ['cpu_high', 'memory_high', 'disk_low'].map((c) => [c, !!ctx.db.conditionState.key.find(`${a.resourceId}:${c}`)]),
+    );
+    for (const [cond, active] of Object.entries(computeConditions(sample, wasActive))) {
       held[cond] = trackCondition(ctx, `${a.resourceId}:${cond}`, active);
     }
     for (const rule of CONDITION_INCIDENTS) {
