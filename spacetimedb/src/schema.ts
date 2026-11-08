@@ -35,26 +35,40 @@ export const serviceAccessRequest = table(
   },
 );
 
-/** Login accounts (filled in Phase 3). Never public: contains password hashes. */
+/** Login accounts. Never public: contains password hashes. */
 export const account = table(
   { name: 'account' },
   {
-    email: t.string().primaryKey(),
+    email: t.string().primaryKey(), // lowercase
+    name: t.string(),
     role: t.string(), // 'admin' | 'technician'
     workerId: t.option(t.u32()), // technicians only
-    passwordHash: t.string(),
-    passwordSalt: t.string(),
+    passwordHash: t.string(), // 'scrypt$N$r$p$saltHex$hashHex'
+    failedAttempts: t.u32(),
+    lockedUntil: t.option(t.timestamp()),
     createdAt: t.timestamp(),
+    lastLoginAt: t.option(t.timestamp()),
   },
 );
 
-/** Authenticated identity -> account (filled in Phase 3). */
+/** Authenticated identity -> account. One account may be signed in from several browsers. */
 export const session = table(
   { name: 'session' },
   {
     identity: t.identity().primaryKey(),
     email: t.string().index('btree'),
     createdAt: t.timestamp(),
+  },
+);
+
+/** Result of the caller's most recent sign-in attempt (read through the my_auth_status view). */
+export const authStatus = table(
+  { name: 'auth_status' },
+  {
+    identity: t.identity().primaryKey(),
+    ok: t.bool(),
+    message: t.string(),
+    updatedAt: t.timestamp(),
   },
 );
 
@@ -300,6 +314,7 @@ const spacetimedb = schema({
   serviceAccessRequest,
   account,
   session,
+  authStatus,
   counter,
   conditionState,
   maintenanceTimer,
