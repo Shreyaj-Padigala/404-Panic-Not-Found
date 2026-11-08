@@ -108,6 +108,7 @@ export class DataCenter {
     this.composer.addPass(new OutputPass());
 
     this.buildRoom();
+    this.buildFloor();
     this.buildRacks();
     this.buildCompute('compute-1', new THREE.Vector3(-1.4, 0, -3.1), 0);
     this.buildCompute('compute-2', new THREE.Vector3(1.4, 0, 3.1), Math.PI);
@@ -149,18 +150,17 @@ export class DataCenter {
     const rim = new THREE.DirectionalLight(0x8b7bff, 0.6);
     rim.position.set(-12, 8, -14);
     this.scene.add(rim);
-    // Overhead light strips above both aisles.
+    // Overhead fill lights above both aisles (full mode only).
     for (const z of [-5.2, 0, 5.2]) {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(17, 0.03, 0.08), new THREE.MeshBasicMaterial({ color: 0x9fdcff, toneMapped: false, transparent: true, opacity: z === 0 ? 0.4 : 0.18 }));
-      strip.position.set(0, 6.4, z);
-      this.scene.add(strip);
       if (!this.lite) {
         const fill = new THREE.PointLight(0x6fb8ff, 10, 14, 1.8);
         fill.position.set(0, 4.2, z);
         this.scene.add(fill);
       }
     }
+  }
 
+  private buildFloor() {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(34, 24), this.std(0x070b14, { roughness: 0.32, metalness: 0.85 }));
     floor.rotation.x = -Math.PI / 2;
     this.scene.add(floor);
@@ -270,16 +270,24 @@ export class DataCenter {
     g.add(body);
     const accent = this.std(0x2bffb4, { emissive: 0x2bffb4, emissiveIntensity: 1.6, roughness: 0.2 });
     const accent2 = accent.clone(); // crown: kept dimmer so it doesn't bloom into a slab
-    accent2.userData.scale = 0.35;
+    accent2.userData.scale = 0.8;
     // Vertical light bars on both front edges + top crown.
     for (const x of [-0.6, 0.6]) {
       const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.6, 0.05), accent);
       bar.position.set(x, 1.35, 0.6);
       g.add(bar);
     }
-    const crown = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.06, 1.25), accent2);
-    crown.position.y = 2.73;
-    g.add(crown);
+    // Crown: a thin glowing frame around the top edge (not a solid slab).
+    for (const [w, d, x, z] of [
+      [1.3, 0.05, 0, 0.6],
+      [1.3, 0.05, 0, -0.6],
+      [0.05, 1.25, 0.63, 0],
+      [0.05, 1.25, -0.63, 0],
+    ] as const) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, d), accent2);
+      bar.position.set(x, 2.73, z);
+      g.add(bar);
+    }
     // Glass front with server units.
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.5), new THREE.MeshPhysicalMaterial({ color: 0x0a1c2e, roughness: 0.1, metalness: 0.1, transmission: 0.2, transparent: true, opacity: 0.7 }));
     glass.position.set(0, 1.35, 0.605);

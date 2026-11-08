@@ -68,7 +68,7 @@ export class OpsPanel {
 
   private render() {
     const score = healthScore();
-    const scoreColor = score >= 85 ? COLORS.healthy : score >= 60 ? COLORS.warning : COLORS.critical;
+    const scoreColor = score >= 95 ? COLORS.healthy : score >= 70 ? COLORS.warning : COLORS.critical;
     const open = store.incidents.filter((i) => i.status !== 'resolved');
     clear(
       this.parts.health,

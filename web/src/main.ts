@@ -122,7 +122,7 @@ function startApp() {
     // Health pill.
     const score = healthScore();
     const open = store.incidents.filter((i) => i.status !== 'resolved');
-    const color = score >= 85 ? COLORS.healthy : score >= 60 ? COLORS.warning : COLORS.critical;
+    const color = score >= 95 ? COLORS.healthy : score >= 70 ? COLORS.warning : COLORS.critical;
     clear(healthPill, h('span.dot', { style: { background: color, boxShadow: `0 0 10px ${color}` } }), h('b', String(score)), h('span', open.length ? `${open.length} OPEN` : 'NOMINAL'));
     healthPill.style.borderColor = `${color}66`;
     // Bottom telemetry strip.
@@ -145,7 +145,9 @@ function startApp() {
       if (forMe && !['shift'].includes(n.kind)) mine++;
       if (knownNotifications.has(key)) continue;
       knownNotifications.add(key);
-      if (forMe && n.kind !== 'shift') toast(n.message, n.kind.includes('resolved') ? 'ok' : n.kind.includes('escalat') || n.kind.includes('opened') ? 'warn' : 'info');
+      // The administrator also sees technicians' personal alerts — label whose they are.
+      const text = me.role === 'admin' && n.workerId != null ? `Worker ${n.workerId} · ${n.message.replace(/ to you\b/, '')}` : n.message;
+      if (forMe && n.kind !== 'shift') toast(text, n.kind.includes('resolved') ? 'ok' : n.kind.includes('escalat') || n.kind.includes('opened') ? 'warn' : 'info');
     }
     (bell.querySelector('.bell-count') as HTMLElement).textContent = mine ? String(Math.min(99, mine)) : '';
     if (!store.me) location.reload(); // signed out elsewhere (e.g. password changed)
