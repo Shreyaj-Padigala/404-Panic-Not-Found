@@ -1,3 +1,4 @@
 .env
 .service-token
 node_modules/
+logs/

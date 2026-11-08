@@ -5,7 +5,18 @@ import { readFileSync } from 'node:fs';
 
 export function createDocker(dockerHost = process.env.DOCKER_HOST, sshKeyPath = process.env.SSH_KEY_PATH): Docker {
   if (!dockerHost) return new Docker();
-  const url = new URL(dockerHost);
+  // docker-modem re-parses DOCKER_HOST with Node's legacy url.parse (DEP0170 warning) even when
+  // explicit options are given; hide it during construction since we pass everything explicitly.
+  const saved = process.env.DOCKER_HOST;
+  delete process.env.DOCKER_HOST;
+  try {
+    return build(new URL(dockerHost), sshKeyPath);
+  } finally {
+    process.env.DOCKER_HOST = saved;
+  }
+}
+
+function build(url: URL, sshKeyPath: string | undefined): Docker {
   if (url.protocol === 'ssh:') {
     return new Docker({
       protocol: 'ssh',
