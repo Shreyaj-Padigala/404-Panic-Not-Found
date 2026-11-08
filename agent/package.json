@@ -7,6 +7,7 @@
   "scripts": {
     "start": "tsx src/main.ts",
     "setup": "tsx src/cli.ts setup",
+    "check": "tsx src/cli.ts check",
     "telemetry": "tsx src/cli.ts telemetry",
     "investigate": "tsx src/cli.ts investigate",
     "mcp:docker": "tsx src/mcp/docker-server.ts",

@@ -48,14 +48,15 @@ export function investigationTools(log: EventLogger, evidence: Evidence[]) {
     if (unavailable) return { error: unavailable };
     const p = (async () => {
       await log('investigation', 'tool_call', `MCP ${server}.${toolName}`, args);
+      const started = Date.now();
       try {
         const result = condense(await callMcp(server, toolName, args));
         evidence.push({ source: `${server}-mcp`, tool: toolName, args, result, at: new Date().toISOString() });
-        await log('investigation', 'tool_result', `MCP ${server}.${toolName} ok`, result);
+        await log('investigation', 'tool_result', `MCP ${server}.${toolName} ok (${Date.now() - started} ms)`, result);
         return result;
       } catch (e) {
-        const error = (e as Error).message.slice(0, 300);
-        await log('investigation', 'error', `MCP ${server}.${toolName} failed`, error);
+        const error = (e as Error).message.slice(0, 600);
+        await log('investigation', 'error', `MCP ${server}.${toolName} failed: ${error}`, error);
         cache.delete(key); // allow a retry later
         return { error };
       }

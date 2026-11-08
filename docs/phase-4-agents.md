@@ -101,6 +101,14 @@ spacetime call panic-not-found-hackutd approve_service_access <request_id>
 The first terminal prints `Approved`. (The identity is saved in `agent\.service-token`, so this is
 one-time.)
 
+### 3b. Check every connection (recommended)
+```bash
+npm run check
+```
+Prints PASS/FAIL for SpacetimeDB, Docker over SSH, CloudWatch (alarms + a real metric query) and
+NVIDIA, with the real error for any failure (e.g. an invalid AWS key). The CloudWatch MCP server's
+full log is in `agent\logs\cloudwatch-mcp.log`.
+
 ### 4. Start the runtime (telemetry)
 ```bash
 npm start
