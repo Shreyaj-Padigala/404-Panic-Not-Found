@@ -1,0 +1,26 @@
+# EC2 overrides: publish metrics to CloudWatch and ship container logs to CloudWatch Logs.
+# Credentials come from the EC2 instance role (no keys on the box).
+services:
+  compute-1:
+    environment:
+      PUBLISH_CLOUDWATCH: "true"
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:-us-east-1}
+        awslogs-group: /panic-not-found/compute
+        awslogs-create-group: "true"
+        awslogs-stream: compute-1
+
+  compute-2:
+    environment:
+      PUBLISH_CLOUDWATCH: "true"
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:-us-east-1}
+        awslogs-group: /panic-not-found/compute
+        awslogs-create-group: "true"
+        awslogs-stream: compute-2

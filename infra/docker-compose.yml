@@ -1,0 +1,66 @@
+# 404: Panic Not Found — data center compute resources.
+# Runs on the EC2 instance (and works locally for development).
+#
+#   docker compose up -d --build                                    # local / dev
+#   docker compose -f docker-compose.yml -f docker-compose.aws.yml up -d --build   # on EC2
+name: panic-dc
+
+x-compute: &compute
+  build: ./compute
+  image: panic-not-found/compute:latest
+  restart: unless-stopped
+  # Each compute resource is limited to 1 vCPU / 1 GiB so CPU % is relative to one core
+  # and a single runaway process (`yes`) drives it to ~100 %.
+  cpus: 1.0
+  mem_limit: 1g
+  labels:
+    panic.role: compute
+  environment: &compute-env
+    SAMPLE_INTERVAL_MS: "5000"
+    PUBLISH_CLOUDWATCH: "false"
+
+services:
+  compute-1:
+    <<: *compute
+    container_name: compute-1
+    hostname: compute-1
+    environment:
+      <<: *compute-env
+      COMPUTE_ID: compute-1
+      BASELINE_JOBS: ingest-worker:12,cache-warmer:8
+    ports:
+      - "127.0.0.1:9101:8080"
+
+  compute-2:
+    <<: *compute
+    container_name: compute-2
+    hostname: compute-2
+    environment:
+      <<: *compute-env
+      COMPUTE_ID: compute-2
+      BASELINE_JOBS: analytics-worker:10,report-builder:8
+    ports:
+      - "127.0.0.1:9102:8080"
+
+  # Live per-container stats (CPU, memory, network, filesystem) for the detection loop.
+  # Bound to localhost only — reach it through an SSH tunnel.
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: cadvisor
+    restart: unless-stopped
+    privileged: true
+    devices:
+      - /dev/kmsg
+    command:
+      - --housekeeping_interval=5s
+      - --docker_only=true
+      - --store_container_labels=false
+      - --whitelisted_container_labels=panic.role
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    ports:
+      - "127.0.0.1:8081:8080"
