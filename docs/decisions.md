@@ -38,6 +38,11 @@ document. Where they conflict with the original document, **this file wins**.
 - Rebalancing **only happens after someone calls in** and a technician is assigned
   (simulates a real data center where a person must initiate the fix).
 - The phone agent can execute "terminate job/process X on Compute N" (for now).
+- Verification after load balancing (Phase 5): the rebalanced resource must stay **<= 90 %** (the
+  balancing target) for 60 s (`cpu_balanced`); other CPU fixes keep the **< 50 %** criterion.
+  The planner prefers placements that keep both resources <= 80 % so the warning fully clears.
+- Operator actions: administrator may run any approved operation; technicians only with the
+  `compute_hardware` role. After an operator action, recovery re-plans and verifies.
 
 ## Authentication
 - Phone: the **worker_id is the only verification**. The admin's worker_id is `"admin"`.

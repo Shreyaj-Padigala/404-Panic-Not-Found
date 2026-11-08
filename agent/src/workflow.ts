@@ -11,6 +11,7 @@ import { assessRisk, type RiskAssessment } from './agents/risk.ts';
 import { coordinate, type AssignmentOutcome } from './agents/coordination.ts';
 import type { Evidence } from './agents/tools.ts';
 import type { ComputeResourceRow, IncidentRow } from './agents/types.ts';
+import { startRecovery, type RecoveryResult } from './recovery/recover.ts';
 import { OPEN_STATUSES } from '../../spacetimedb/src/rules.ts';
 
 const State = Annotation.Root({
@@ -104,6 +105,8 @@ export type WorkflowResult = {
   assessment: RiskAssessment;
   outcome: AssignmentOutcome;
   durationMs: number;
+  /** Recovery started automatically after assignment (runs independently of the caller). */
+  recovery: Promise<RecoveryResult> | null;
 };
 
 const running = new Map<number, Promise<WorkflowResult>>();
@@ -126,8 +129,14 @@ export function runIncidentWorkflow(incidentId: number, requestedBy: string): Pr
         assessment: final.assessment!,
         outcome: final.outcome!,
         durationMs: Date.now() - started,
+        recovery: null,
       };
       await log('system', 'stage', `Workflow complete in ${(result.durationMs / 1000).toFixed(1)}s`, { outcome: result.outcome });
+      if (result.outcome.assigned) {
+        // The call can end now; recovery continues on its own.
+        result.recovery = startRecovery(incidentId, 'agent');
+        result.recovery.catch((e) => console.error(`[recovery] ${result.incidentCode}: ${(e as Error).message}`));
+      }
       return result;
     } catch (e) {
       await log('system', 'error', `Workflow failed: ${(e as Error).message}`);

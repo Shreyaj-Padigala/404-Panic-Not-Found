@@ -353,12 +353,20 @@ export const recordRecoveryAction = spacetimedb.reducer(
  * Resolves an incident only if fresh telemetry shows the recovered condition has held for
  * the full stability period. Otherwise throws, leaving the incident open.
  */
-export const verifyAndResolve = spacetimedb.reducer({ incidentId: t.u64(), summary: t.string() }, (ctx, { incidentId, summary }) => {
+/**
+ * criterion: '' = the incident type's recovery condition (e.g. CPU < 50 %);
+ * 'balanced' = after load balancing, CPU <= 90 % (the balancing target) — CPU incidents only.
+ */
+export const verifyAndResolve = spacetimedb.reducer({ incidentId: t.u64(), summary: t.string(), criterion: t.string() }, (ctx, { incidentId, summary, criterion }) => {
   requireService(ctx);
   const inc = getIncident(ctx, incidentId);
   requireOpen(inc);
   const info = INCIDENT_TYPES[inc.incidentType];
-  const key = `${inc.resourceId}:${info.recoveredCondition}`;
+  if (criterion && !(criterion === 'balanced' && inc.incidentType === 'cpu_overload')) {
+    throw new SenderError(`criterion "${criterion}" is not valid for ${inc.incidentType}`);
+  }
+  const condition = criterion === 'balanced' ? 'cpu_balanced' : info.recoveredCondition;
+  const key = `${inc.resourceId}:${condition}`;
   const held = conditionHeldSec(ctx, key);
   let after: MetricsValue | undefined;
 
@@ -373,12 +381,12 @@ export const verifyAndResolve = spacetimedb.reducer({ incidentId: t.u64(), summa
   if (held < THRESHOLDS.recoveryStableSec) {
     throw new SenderError(
       held < 0
-        ? `cannot verify ${inc.code}: ${info.recoveredCondition} condition not met yet`
+        ? `cannot verify ${inc.code}: ${condition} condition not met yet`
         : `cannot verify ${inc.code}: stable for ${Math.floor(held)}s of required ${THRESHOLDS.recoveryStableSec}s`,
     );
   }
 
-  const verification = `${info.recoveredCondition} held for ${Math.floor(held)}s (>= ${THRESHOLDS.recoveryStableSec}s). ${summary}`;
+  const verification = `${condition} held for ${Math.floor(held)}s (>= ${THRESHOLDS.recoveryStableSec}s). ${summary}`;
   ctx.db.incident.incidentId.update({ ...inc, status: 'resolved', afterMetrics: after, verificationResult: verification, resolvedAt: ctx.timestamp, updatedAt: ctx.timestamp });
   if (inc.assignedWorkerId != null) releaseAssignment(ctx, incidentId, inc.assignedWorkerId, 'resolved', true);
   logEvent(ctx, { workflowId: `incident-${inc.code}`, incidentId, agent: 'coordination', kind: 'stage', summary: `${inc.code} resolved and verified`, detail: verification });

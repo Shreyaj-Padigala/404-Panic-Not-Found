@@ -6,6 +6,7 @@ export const THRESHOLDS = {
   cpuWarningSustainSec: 30, // ... for 30 s opens an incident
   cpuWarningClearPercent: 80, // hysteresis: an active warning only clears below 80 %
   cpuRecoveredPercent: 50, // < 50 % ...
+  cpuBalancedPercent: 90, // after load balancing: <= 90 % (the balancing target) ...
   memoryWarningPercent: 85,
   memoryWarningClearPercent: 75,
   memoryRecoveredPercent: 70,
@@ -92,6 +93,7 @@ export function computeConditions(s: MetricSample, wasActive: Record<string, boo
   return {
     cpu_high: wasActive.cpu_high ? s.cpuPercent >= T.cpuWarningClearPercent : s.cpuPercent > T.cpuWarningPercent,
     cpu_recovered: s.cpuPercent < T.cpuRecoveredPercent,
+    cpu_balanced: s.cpuPercent <= T.cpuBalancedPercent,
     memory_high: wasActive.memory_high ? s.memoryPercent >= T.memoryWarningClearPercent : s.memoryPercent > T.memoryWarningPercent,
     memory_recovered: s.memoryPercent < T.memoryRecoveredPercent,
     disk_low: wasActive.disk_low ? s.diskAvailablePercent <= T.diskAvailableClearPercent : s.diskAvailablePercent < T.diskAvailableWarningPercent,
