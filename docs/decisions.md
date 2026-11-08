@@ -88,3 +88,13 @@ model is configurable in `.env`, with automatic fallback to another model if one
 | Final incident report, shift handoff briefings | after the call ends | `nemotron-3-ultra-550b-a55b` |
 
 DeepSeek is not used (the NVIDIA challenge is specifically Nemotron).
+
+## Phone & email (Phase 6)
+- Twilio webhooks reach the laptop through an ngrok static domain; every webhook's signature is
+  verified with the Twilio Auth Token.
+- Spoken replies use Cartesia; any failure falls back to Twilio's built-in voice for that reply.
+- Spoken operator actions are matched deterministically against the live job/process list; the
+  model is only a fallback, and the result is validated before execution.
+- Emails go to the administrator only by default (`EMAIL_EXTRA_RECIPIENTS` adds warning-email
+  recipients). Warning on incident creation, final report on verified resolution, "action needed"
+  on escalation; each recorded in `email_log` and never duplicated.

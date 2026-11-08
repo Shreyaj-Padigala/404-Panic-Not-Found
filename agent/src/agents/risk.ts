@@ -77,13 +77,16 @@ export async function assessRisk(incident: IncidentRow, report: InvestigationRep
           'Assess the risk and choose the recovery strategy.',
       ),
     ]);
+  const priority = clampPriority(incident, raw.priority) as RiskAssessment['priority'];
   const assessment: RiskAssessment = {
     ...raw,
-    priority: clampPriority(incident, raw.priority) as RiskAssessment['priority'],
+    priority,
+    // Only P1 (outage / immediate physical danger) is "critical".
+    severity: raw.severity === 'critical' && priority !== 'P1' ? 'high' : raw.severity,
     approved_operation: guardOperation(report, raw),
     required_specialty: (INCIDENT_TYPES[incident.incidentType]?.category === 'compute' && report.workload_type !== 'network' ? 'compute_hardware' : raw.required_specialty) as RiskAssessment['required_specialty'],
   };
-  if (assessment.priority !== raw.priority || assessment.approved_operation !== raw.approved_operation || assessment.required_specialty !== raw.required_specialty) {
+  if (assessment.priority !== raw.priority || assessment.severity !== raw.severity || assessment.approved_operation !== raw.approved_operation || assessment.required_specialty !== raw.required_specialty) {
     await log('risk_remediation', 'decision', 'Guardrails adjusted the assessment to policy', { model: raw, enforced: assessment });
   }
   await log('risk_remediation', 'decision', `Severity ${assessment.severity}, ${assessment.priority}; action: ${assessment.approved_operation} (${assessment.operation_target})`, assessment);

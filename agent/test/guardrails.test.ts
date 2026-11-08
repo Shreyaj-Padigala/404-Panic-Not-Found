@@ -58,3 +58,19 @@ test('SQL timestamps decode from [micros]', async () => {
   assert.equal(tsToDate([1794131115274486])?.toISOString(), '2026-11-08T09:45:15.274Z');
   assert.equal(tsToDate(null), null);
 });
+
+test('SQL products decode to named fields (incident before/after metrics)', async () => {
+  const { decodeValue } = await import('../src/stdb.ts');
+  const metricsType = { Product: { elements: [
+    { name: { some: 'cpu_percent' }, algebraic_type: { F64: [] } },
+    { name: { some: 'memory_percent' }, algebraic_type: { F64: [] } },
+    { name: { some: 'disk_available_percent' }, algebraic_type: { F64: [] } },
+    { name: { some: 'healthy' }, algebraic_type: { Bool: [] } },
+  ] } };
+  const optionOfMetrics = { Sum: { variants: [{ name: { some: 'some' }, algebraic_type: metricsType }, { name: { some: 'none' }, algebraic_type: { Product: { elements: [] } } }] } };
+  assert.deepEqual(decodeValue([0, [97.5, 3.8, 74, true]], optionOfMetrics), { cpuPercent: 97.5, memoryPercent: 3.8, diskAvailablePercent: 74, healthy: true });
+  assert.equal(decodeValue([1, []], optionOfMetrics), null);
+  const tsType = { Product: { elements: [{ name: { some: '__timestamp_micros_since_unix_epoch__' }, algebraic_type: { I64: [] } }] } };
+  const { tsToDate } = await import('../src/stdb.ts');
+  assert.equal(tsToDate(decodeValue([1794131115274486], tsType))?.toISOString(), '2026-11-08T09:45:15.274Z');
+});

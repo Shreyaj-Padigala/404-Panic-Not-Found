@@ -23,6 +23,7 @@ import { controlRequest, startControlApi, type ControlApi, type Operation } from
 import { BALANCE_LIMIT, planBalance, validateMoves, type Move, type ResourceLoad } from './balance.ts';
 import { startTelemetry } from '../telemetry.ts';
 import type { IncidentRow } from '../agents/types.ts';
+import { sendIncidentEmail } from '../email.ts';
 
 // ------------------------------------------------------------------ shared Control API instance
 let controlApi: Promise<ControlApi> | null = null;
@@ -338,6 +339,10 @@ async function reportNode(s: RS): Promise<Partial<RS>> {
       new HumanMessage(JSON.stringify(facts)),
     ]);
   await log('coordination', 'message', `Final incident report: ${report.subject}`, report);
+  // Email the administrator: final report when resolved, capacity/escalation notice otherwise.
+  const kind = inc.status === 'resolved' ? 'final_report' : 'escalation';
+  const sent = await sendIncidentEmail(s.incidentId, kind);
+  await log('coordination', 'stage', `Administrator email (${kind}): ${sent}`);
   return { report };
 }
 

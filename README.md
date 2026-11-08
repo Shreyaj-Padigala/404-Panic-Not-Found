@@ -18,7 +18,7 @@ Three.js data center.
 | 3 | Authentication & technician management — [guide](docs/phase-3-accounts.md) | ✅ deployed & verified on Maincloud (admin account created) |
 | 4 | Multi-agent system (LangGraph, CloudWatch MCP, Docker MCP) — [guide](docs/phase-4-agents.md) | ✅ verified on laptop + EC2 + Maincloud (CloudWatch, Docker over SSH, Nemotron) |
 | 5 | Docker Control API, automated recovery & verification, load balancing — [guide](docs/phase-5-recovery.md) | ✅ verified on EC2 (runaway resolved automatically) |
-| 6 | Phone (Twilio), voice (Cartesia), email (Gmail SMTP) | ⏳ |
+| 6 | Phone (Twilio), voice (Cartesia), email (Gmail SMTP) — [guide](docs/phase-6-phone-email.md) | ✅ code ready, connect Twilio/Cartesia/Gmail on your laptop |
 | 7 | Frontend (login, Three.js data center, dashboard, portal, chat sidebar) | ⏳ |
 | 8 | End-to-end testing | ⏳ |
 

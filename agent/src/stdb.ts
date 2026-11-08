@@ -54,10 +54,8 @@ class SpacetimeClient {
     const body = await res.text();
     if (!res.ok) throw new Error(`sql failed (${query}): ${body}`);
     const [result] = JSON.parse(body);
-    const cols = result.schema.elements.map((e: any) => ({ name: toCamel(e.name.some), isOption: isOptionType(e.algebraic_type) }));
-    return result.rows.map((row: any[]) =>
-      Object.fromEntries(row.map((v, i) => [cols[i].name, cols[i].isOption ? (v[0] === 0 ? v[1] : null) : v])),
-    ) as T[];
+    const cols = result.schema.elements.map((e: any) => ({ name: toCamel(e.name.some), type: e.algebraic_type }));
+    return result.rows.map((row: any[]) => Object.fromEntries(row.map((v, i) => [cols[i].name, decodeValue(v, cols[i].type)]))) as T[];
   }
 
   /** True when this identity is an approved service account (tested with a harmless reducer). */
@@ -70,6 +68,23 @@ class SpacetimeClient {
       throw e;
     }
   }
+}
+
+/**
+ * Decodes SATS-JSON values using their type: options ([0, v] / [1, []]) become value | null, and
+ * products (positional arrays) become objects with camelCase field names. Timestamps keep their
+ * wire field so tsToDate() can read them.
+ */
+export function decodeValue(v: any, type: any): any {
+  if (isOptionType(type)) return v?.[0] === 0 ? decodeValue(v[1], type.Sum.variants[0].algebraic_type) : null;
+  const elements = type?.Product?.elements;
+  if (Array.isArray(elements) && Array.isArray(v)) {
+    if (elements.length === 1 && elements[0].name?.some === '__timestamp_micros_since_unix_epoch__') return { __timestamp_micros_since_unix_epoch__: v[0] };
+    if (elements.every((e: any) => e.name?.some)) {
+      return Object.fromEntries(elements.map((e: any, i: number) => [toCamel(e.name.some), decodeValue(v[i], e.algebraic_type)]));
+    }
+  }
+  return v;
 }
 
 function isOptionType(t: any): boolean {

@@ -6,6 +6,10 @@ import { config } from './config.ts';
 import { warmMcp } from './mcp/clients.ts';
 import { stdb } from './stdb.ts';
 import { startRecovery } from './recovery/recover.ts';
+import { startServer } from './server.ts';
+import { startIncidentEmailWatcher, emailConfigured } from './email.ts';
+import { twilioConfigured } from './voice/call.ts';
+import { cartesiaConfigured } from './voice/tts.ts';
 
 await ensureServiceAccess();
 console.log(`404: Panic Not Found agent runtime — database ${config.STDB_DB}, docker ${config.DOCKER_HOST ?? 'local socket'}`);
@@ -20,6 +24,10 @@ for (const i of unfinished.filter((i) => ['assigned', 'recovering', 'verifying']
     .then((r) => console.log(`[recovery] ${r.incidentCode}: ${r.resolved ? 'resolved' : `escalated — ${r.escalation}`}`))
     .catch((e) => console.error(`[recovery] ${i.code}: ${(e as Error).message}`));
 }
+await startServer();
+console.log(`[server] listening on http://localhost:${config.PORT} — Twilio voice webhook: ${config.PUBLIC_BASE_URL ?? '<set PUBLIC_BASE_URL>'}/twilio/voice`);
+console.log(`[phone] twilio ${twilioConfigured() ? 'ready' : 'NOT configured'}; voice: ${cartesiaConfigured() ? 'Cartesia' : 'Twilio built-in (Cartesia not configured)'}; email: ${emailConfigured() ? 'Gmail' : 'NOT configured (logged only)'}`);
+startIncidentEmailWatcher();
 let n = 0;
 startTelemetry((s) => {
   if (n++ % 12 === 0) console.log(`[telemetry] ${s.resourceId} cpu=${s.cpuPercent}% mem=${s.memoryPercent}% healthy=${s.healthy}`);
