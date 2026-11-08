@@ -75,6 +75,32 @@ export async function investigate(incident: IncidentRow, context: string, log: E
         )}\n\n${lastNote ? `Your notes: ${String(lastNote.content).slice(0, 1500)}\n\n` : ''}Write the final investigation report, based only on this evidence.`,
       ),
     ]);
-  await log('investigation', 'decision', `Root cause identified: ${report.root_cause}`, report);
-  return { report, evidence };
+  const reconciled = reconcileWorkload(report, evidence, incident.resourceId);
+  if (reconciled.workload_type !== report.workload_type) {
+    await log('investigation', 'decision', `Workload type corrected from evidence: ${report.workload_type} -> ${reconciled.workload_type}`);
+  }
+  await log('investigation', 'decision', `Root cause identified: ${reconciled.root_cause}`, reconciled);
+  return { report: reconciled, evidence };
+}
+
+/**
+ * The workload type drives which recovery operation is allowed, so it is derived from the evidence
+ * in code rather than trusted from the model's label: a non-job process using significant CPU on
+ * the affected resource means a runaway process.
+ */
+export function reconcileWorkload(report: InvestigationReport, evidence: Evidence[], resource: string | null): InvestigationReport {
+  const observed = evidence
+    .filter((e) => e.tool === 'container_processes' && (e.result as any)?.container === resource)
+    .flatMap((e) => ((e.result as any)?.processes ?? []) as Array<{ host_pid: number; cpu_percent: number; command: string; job: unknown }>)
+    .filter((p) => !p.job && p.cpu_percent >= 20 && !/(^|\/)node( |$)|server\.js/.test(p.command));
+  if (observed.length || report.offending_processes.length) {
+    return {
+      ...report,
+      workload_type: 'runaway_process',
+      offending_processes: report.offending_processes.length
+        ? report.offending_processes
+        : observed.map((p) => ({ host_pid: p.host_pid, command: p.command, cpu_percent: p.cpu_percent })),
+    };
+  }
+  return report;
 }

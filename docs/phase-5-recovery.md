@@ -140,7 +140,14 @@ Local SpacetimeDB 2.14.1 + local compute containers + live Nemotron (Super + Ult
 | C — admin call-back | cooling technician refused; admin `stop_job etl-batch-a` → re-plan → moved `render-batch-a` → 67 % / 86 % → **RESOLVED**; both actions audited (`admin`, `admin (operator follow-up)`); Ultra returned 502 once and Super served the request |
 | Regression | SpacetimeDB e2e 25/25, accounts e2e 16/16, agent unit tests 8/8 (incl. load-balancing math), module 14/14; hot-swap publish keeps the admin account |
 
-Issues found and fixed during testing: LangGraph node/state name clash; moved jobs losing their
+**Verified on the real setup** (laptop → EC2 → Maincloud): the Phase 4 incident INC-0001 was resumed
+and resolved automatically after the runtime restart; scenario A on EC2 — INC-0002 assigned to
+Alex Morgan in 22.7 s, then the Control API terminated `yes` on compute-1, `cpu_recovered held for
+70s`, **RESOLVED** in 134 s with the final report.
+
+Issues found and fixed during testing (including one from the real run: the model labelled a
+runaway process as job overload, so the recorded recommendation said `rebalance_jobs`; the
+workload type is now derived from the process evidence in code): LangGraph node/state name clash; moved jobs losing their
 baseline flag; report dates/labels converted by the model (now formatted by code); priority
 guardrail allowing P1 for CPU overload; verification criterion conflicting with the balancing
 target (added `cpu_balanced`).
