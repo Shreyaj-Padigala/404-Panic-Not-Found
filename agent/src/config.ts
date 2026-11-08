@@ -38,7 +38,10 @@ const schema = z.object({
 
   // Phone + chat server (exposed to Twilio through ngrok)
   PORT: z.coerce.number().int().positive().default(8787),
-  PUBLIC_BASE_URL: z.string().optional(), // e.g. https://your-name.ngrok-free.dev
+  PUBLIC_BASE_URL: z
+    .string()
+    .optional()
+    .transform((v) => (v && v.trim() ? (/^https?:\/\//.test(v.trim()) ? v.trim() : `https://${v.trim()}`).replace(/\/+$/, '') : undefined)), // e.g. https://your-name.ngrok-free.dev
   TWILIO_ACCOUNT_SID: z.string().optional(),
   TWILIO_AUTH_TOKEN: z.string().optional(),
   TWILIO_PHONE_NUMBER: z.string().optional(),
